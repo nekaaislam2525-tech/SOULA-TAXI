@@ -12,7 +12,7 @@ function openAuth(v="login"){authMode(v);if(!auth.open)auth.showModal()}
 function updateAccountUI(){
  const name=profile?.full_name||user?.email||"تسجيل الدخول";
  $("#profile-button .profile-name").textContent=name;$("#profile-button .avatar").textContent=name.charAt(0)||"؟";
- $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;
+ $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;$("#backup-export").hidden=!user;
  $("#login-form").hidden=!!user;$("#signup-form").hidden=!!user;$(".auth-tabs").hidden=!!user;
  $("#driver-application-form").hidden=!user||profile?.account_role==="driver"||!!driver;
  if(user)$("#auth-account-state").textContent=profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب راكب. الحجز متاح بعد ضبط أسعار الرحلات.";
@@ -20,22 +20,25 @@ function updateAccountUI(){
  admin.hidden=profile?.account_role!=="admin";drv.hidden=profile?.account_role!=="driver"&&!driver;
 }
 async function refreshAccount(session){
- user=session?.user||null;profile=null;driver=null;activeRide=null;
- if(!user){updateAccountUI();panel("rider");stopTracking();return}
+ user=session?.user||null;
+ $(".app-shell").hidden=!user;
+ if(!user){if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();return;}profile=null;driver=null;activeRide=null;
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
- driver=d.data;updateAccountUI();
+ driver=d.data;updateAccountUI();await setPresence(true);
  if(profile.account_role==="admin")panel("admin");else if(profile.account_role==="driver"){panel("driver");await loadDriver()}else panel("rider");
 }
 supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
 supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>openAuth());
+$("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 $$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>auth.close()));
-auth.addEventListener("click",e=>{if(e.target===auth)auth.close()});
+auth.addEventListener("click",e=>{if(e.target===auth&&user)auth.close()});
+$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
 const driverSignupFields=$("#driver-signup-fields");
 function syncDriverSignupFields(){
@@ -81,6 +84,7 @@ $("#signup-form").addEventListener("submit",async e=>{
   if(!data.user)throw new Error("لم يصل رد من خدمة إنشاء الحساب.");
   if(!data.session){notify("تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع لتسجيل الدخول.");authMode("login");return;}
   await refreshAccount(data.session);
+  const identityError=await uploadIdentityDocument(v.identity_document,v.document_type||"national_id");if(identityError)throw new Error(identityError);
   if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إنشاء الحساب وإرسال طلب السائق للمراجعة.");}
   else notify("تم إنشاء حساب الراكب بنجاح.");
   auth.close();
@@ -89,16 +93,40 @@ $("#signup-form").addEventListener("submit",async e=>{
   notify(msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر إنشاء الحساب: "+msg);
  }finally{b.disabled=false;b.textContent=original;}
 });
+async function uploadIdentityDocument(file,documentType){
+ if(!user)return "يجب تسجيل الدخول أولاً.";
+ if(!(file instanceof File)||!file.size)return "صورة بطاقة التعريف أو رخصة السياقة مطلوبة لإكمال التسجيل.";
+ if(file.size>5*1024*1024)return "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type))return "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.";
+ const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+ const path=user.id+"/"+Date.now()+"."+ext;
+ const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:file.type,upsert:true});
+ if(up.error)return "تعذر رفع الوثيقة بشكل آمن: "+up.error.message;
+ const old=await supabase.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
+ let saved;
+ if(old.data?.status==="rejected")saved=await supabase.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id);
+ else if(old.data)saved={error:null};
+ else saved=await supabase.from("customer_identity_verifications").insert({user_id:user.id,object_path:path,document_type:documentType,status:"pending"});
+ if(saved.error)return "تم رفع الصورة لكن تعذر تسجيل طلب التحقق: "+saved.error.message;
+ return null;
+}
+async function setPresence(online){
+ if(!user)return;
+ const r=await supabase.from("user_presence").upsert({user_id:user.id,is_online:online,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ if(r.error)console.warn("Presence:",r.error.message);
+}
+let presenceTimer=setInterval(()=>{if(user)setPresence(true)},30000);
+window.addEventListener("pagehide",()=>{if(user)setPresence(false)});
 async function applyDriver(v){
  if(!v.license_number?.trim()||!v.make?.trim()||!v.model?.trim()||!v.plate_number?.trim())return "أكمل معلومات الرخصة والسيارة.";
  const existing=await supabase.from("driver_profiles").select("user_id").eq("user_id",user.id).maybeSingle();
  if(!existing.data){const r=await supabase.from("driver_profiles").insert({user_id:user.id,license_number:v.license_number.trim(),license_expiry:v.license_expiry||null,national_id_last4:v.national_id_last4||null});if(r.error)return "تعذر حفظ طلب السائق: "+r.error.message}
  const existingVehicle=await supabase.from("vehicles").select("id").eq("driver_id",user.id).maybeSingle();
- if(!existingVehicle.data){const r=await supabase.from("vehicles").insert({driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null});if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
+ if(!existingVehicle.data){const r=await supabase.from("vehicles").insert({driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null});if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
 }
-$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
-$("#logout-button").addEventListener("click",async()=>{const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
+$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
+$("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").innerHTML=({standard:800,comfort:1200,family:1500}[vehicle]).toLocaleString("ar-DZ")+" <small>دج</small>"}));
 $(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
 $(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
@@ -236,3 +264,42 @@ function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=na
 function stopTracking(){if(watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;if(poll)clearInterval(poll);poll=null}
 $("#more-cars").addEventListener("click",()=>notify("اختر فئة السيارة من القائمة."));
 $$("[data-review]").forEach(b=>b.addEventListener("click",()=>notify("مراجعة السائق تتطلب حساب إدارة معتمدًا.")));
+
+/* SOULA TAXI v0.3 service improvements */
+let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
+function initRouteMap(){
+ const el=$("#route-map");if(!el||!window.L||routeMap)return;
+ routeMap=L.map(el,{zoomControl:true}).setView([36.263,6.693],12);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(routeMap);
+ routeMap.on("click",async e=>{
+  const {lat,lng}=e.latlng;const input=pickMode==="pickup"?$("#pickup"):$("#destination");
+  input.dataset.lat=lat;input.dataset.lng=lng;input.value="موقع محدد على الخريطة";
+  const marker=pickMode==="pickup"?pickupMarker:destinationMarker;
+  if(marker)routeMap.removeLayer(marker);
+  const fresh=L.marker([lat,lng]).addTo(routeMap).bindPopup(pickMode==="pickup"?"نقطة الانطلاق":"نقطة الوصول");
+  if(pickMode==="pickup")pickupMarker=fresh;else destinationMarker=fresh;
+  if(pickupMarker&&destinationMarker){if(routeLine)routeMap.removeLayer(routeLine);routeLine=L.polyline([pickupMarker.getLatLng(),destinationMarker.getLatLng()],{color:"#0d7664",weight:4}).addTo(routeMap);routeMap.fitBounds(routeLine.getBounds().pad(.2));}
+  $("#map-pick-hint").textContent=pickMode==="pickup"?"تم تحديد الانطلاق. اختر الآن نقطة الوصول.":"تم تحديد الوصول. يمكنك إرسال الطلب.";
+  try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+lat+"&lon="+lng,{headers:{"Accept-Language":"ar"}});const j=await r.json();if(j.display_name)input.value=j.display_name;}catch{}
+ });
+}
+$$("[data-map-point]").forEach(b=>b.addEventListener("click",()=>{pickMode=b.dataset.mapPoint;$$("[data-map-point]").forEach(x=>x.classList.toggle("selected",x===b));$("#map-pick-hint").textContent=pickMode==="pickup"?"اضغط على الخريطة لتحديد الانطلاق":"اضغط على الخريطة لتحديد الوصول";initRouteMap();}));
+const serviceNav=$(".role-switch");
+if(serviceNav){
+ const extra=document.createElement("button");extra.type="button";extra.className="role-button";extra.dataset.view="truck";extra.textContent="الشاحنات";serviceNav.append(extra);
+ const market=document.createElement("button");market.type="button";market.className="role-button";market.dataset.view="market";market.textContent="بيع وشراء";serviceNav.append(market);
+}
+const mainEl=$("main");
+if(mainEl){
+ const truck=document.createElement("section");truck.className="view-panel";truck.dataset.panel="truck";truck.hidden=true;truck.innerHTML='<div class="page-heading"><div><p class="eyebrow">خدمة النقل</p><h1>اطلب <span class="heading-dot">شاحنة.</span></h1><p class="heading-subtitle">حدد الحمولة وموقعي التحميل والتفريغ، ثم تفاوض مع السائق.</p></div></div><section class="card service-form"><form id="truck-form"><label>مكان التحميل<input id="truck-pickup" required placeholder="البلدية والولاية"></label><label>مكان التفريغ<input id="truck-destination" required placeholder="البلدية والولاية"></label><div class="service-fields"><label>حجم الشاحنة<select id="truck-size"><option value="small">صغيرة</option><option value="medium">متوسطة</option><option value="large">كبيرة</option><option value="moving">شاحنة نقل أثاث</option></select></label><label>الحمولة بالكيلوغرام<input id="truck-capacity" type="number" min="100" max="50000" required></label></div><label>وصف الحمولة<textarea id="truck-cargo" required></textarea></label><label>موعد النقل<input id="truck-date" type="datetime-local" required></label><label>السعر الذي تقترحه (دج)<input id="truck-price" type="number" min="100" required></label><button class="primary-button" type="submit">انشر طلب الشاحنة</button></form><div id="truck-offers" class="offers-list"></div></section></section>';
+ mainEl.append(truck);
+ const marketPanel=document.createElement("section");marketPanel.className="view-panel";marketPanel.dataset.panel="market";marketPanel.hidden=true;marketPanel.innerHTML='<div class="page-heading"><div><p class="eyebrow">السوق المفتوح</p><h1>بيع وشراء <span class="heading-dot">بسهولة.</span></h1><p class="heading-subtitle">إعلانات يراجعها فريق الإدارة قبل ظهورها للجميع.</p></div></div><section class="card service-form"><form id="market-form"><label>نوع الإعلان<select id="market-type"><option value="sell">عرض للبيع</option><option value="buy">أبحث عن شراء</option></select></label><label>عنوان الإعلان<input id="market-title" maxlength="120" required></label><label>التصنيف<input id="market-category"></label><label>الوصف<textarea id="market-description"></textarea></label><label>السعر بالدينار<input id="market-price" type="number" min="0"></label><label>رقم الهاتف<input id="market-phone" type="tel"></label><button class="primary-button" type="submit">إرسال الإعلان للمراجعة</button></form><div id="market-list" class="market-list"></div></section></section>';
+ mainEl.append(marketPanel);
+}
+$$(".role-button").forEach(b=>{if(b.dataset.view==="truck"||b.dataset.view==="market")b.addEventListener("click",()=>{if(!user)return openAuth();panel(b.dataset.view);if(b.dataset.view==="market")loadMarketplace();});});
+$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
+async function loadTruckOffers(id){const host=$("#truck-offers");const r=await supabase.from("truck_offers").select("id,driver_id,offered_fare_dzd,message,status").eq("request_id",id).order("created_at",{ascending:false});if(r.error){host.textContent=r.error.message;return;}host.innerHTML="<h3>عروض السائقين</h3>"+(r.data||[]).map(o=>'<div class="offer-row"><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong>'+(o.status==="pending"?'<button class="offer-accept" data-truck-offer="'+o.id+'">قبول العرض</button>':esc(o.status))+'</div>').join("");host.querySelectorAll("[data-truck-offer]").forEach(b=>b.onclick=async()=>{const a=await supabase.rpc("customer_accept_truck_offer",{p_offer_id:b.dataset.truckOffer});if(a.error)return notify(a.error.message);notify("تم قبول عرض الشاحنة.");loadTruckOffers(id);});}
+$("#market-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const r=await supabase.from("marketplace_ads").insert({owner_id:user.id,ad_type:$("#market-type").value,title:$("#market-title").value.trim(),category:$("#market-category").value.trim(),description:$("#market-description").value.trim(),price_dzd:$("#market-price").value?Number($("#market-price").value):null,contact_phone:$("#market-phone").value.trim()||profile?.phone,status:"pending"});if(r.error)return notify("تعذر إرسال الإعلان: "+r.error.message);e.target.reset();notify("تم إرسال الإعلان للمراجعة قبل النشر.");});
+async function loadMarketplace(){const r=await supabase.from("marketplace_ads").select("id,ad_type,title,description,category,price_dzd,contact_phone,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);const host=$("#market-list");if(r.error){host.textContent="تعذر تحميل الإعلانات.";return;}host.innerHTML=(r.data||[]).map(a=>'<article class="market-item"><b>'+esc(a.title)+'</b><span>'+(a.ad_type==="sell"?"للبيع":"مطلوب للشراء")+'</span><p>'+esc(a.description)+'</p><strong>'+(a.price_dzd?Number(a.price_dzd).toLocaleString("ar-DZ")+" دج":"السعر عند التواصل")+'</strong></article>').join("")||"<p>لا توجد إعلانات منشورة حالياً.</p>";}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)setPresence(false);else if(user)setPresence(true);});
+setTimeout(()=>{if(user){$(".app-shell").hidden=false;initRouteMap();}else{openAuth("login");}},300);

@@ -7,7 +7,7 @@
     <meta name="description" content="SOULA TAXI — تنقّل بسهولة وأمان في مدينتك.">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="styles.css">
     <title>SOULA TAXI — تنقّل بطريقتك</title>
   </head>
   <body>
@@ -96,7 +96,7 @@
 
             <section class="map-card card" aria-label="خريطة توضيحية لمدينة الجزائر">
               <div class="map-topline"><span class="map-live"><span></span> قريب منك الآن</span><button class="map-expand" type="button" aria-label="توسيع الخريطة">⤢</button></div>
-              <div class="map-art">
+              <div class="map-art" id="route-map" style="min-height:480px"></div><div class="map-route-controls"><button type="button" data-map-point="pickup">حدد الانطلاق على الخريطة</button><button type="button" data-map-point="destination">حدد الوصول على الخريطة</button><span id="map-pick-hint">اختر نقطة ثم اضغط على الخريطة</span></div><div class="map-art" hidden>
                 <svg class="map-lines" viewBox="0 0 800 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                   <rect width="800" height="720" fill="#e9f1e8"/>
                   <path d="M-20 520C100 475 110 420 225 428s160 92 268 27 167-89 340-56v350H-20Z" fill="#d2e8df"/>
@@ -164,7 +164,7 @@
         <label>رقم الهاتف<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
         <label>البريد الإلكتروني<input name="email" type="email" autocomplete="email" required></label>
         <label>كلمة المرور<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-        <label>نوع الحساب<select name="account_type"><option value="customer">راكب</option><option value="driver">سائق — طلب انضمام</option></select></label>
+        <label>نوع الحساب<select name="account_type"><option value="customer">راكب</option><option value="driver">سائق — طلب انضمام</option></select></label><label>نوع الوثيقة<select name="document_type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select></label><label>صورة الوثيقة (إلزامية)<input name="identity_document" type="file" accept="image/jpeg,image/png,image/webp" required></label>
         <div class="driver-signup-fields" id="driver-signup-fields" hidden>
           <p class="driver-fields-title">بيانات السائق والمركبة</p>
           <label>رقم رخصة السياقة<input name="license_number" required maxlength="60"></label>
@@ -178,7 +178,7 @@
         <button class="primary-button auth-submit" type="submit">إنشاء الحساب</button>
       </form>
       <form id="driver-application-form" class="auth-form driver-application" hidden>
-        <p class="driver-fields-title">تقديم طلب الانضمام كسائق</p>
+        <p class="driver-fields-title">تقديم طلب الانضمام كسائق</p><label>نوع الوثيقة<select name="document_type"><option value="driver_license">رخصة السياقة</option><option value="national_id">بطاقة التعريف الوطنية</option></select></label><label>صورة الوثيقة (إلزامية)<input name="identity_document" type="file" accept="image/jpeg,image/png,image/webp" required></label>
         <label>رقم رخصة السياقة<input name="license_number" required maxlength="60"></label>
         <label>انتهاء صلاحية الرخصة<input name="license_expiry" type="date"></label>
         <label>آخر 4 أرقام من بطاقة التعريف<input name="national_id_last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
@@ -187,7 +187,7 @@
         <div class="auth-two-cols"><label>المقاعد<input name="seats" type="number" min="1" max="8" value="4"></label><label>سنة الصنع<input name="vehicle_year" type="number" min="1990" max="2035"></label></div>
         <button class="primary-button auth-submit" type="submit">إرسال طلب السائق</button>
       </form>
-      <div class="auth-account-state" id="auth-account-state" hidden></div>
+      <div class="auth-account-state" id="auth-account-state" hidden></div><button class="auth-logout" id="backup-export" type="button" hidden>تنزيل نسخة من بياناتي ورحلاتي</button>
       <button class="auth-logout" id="logout-button" type="button" hidden>تسجيل الخروج</button>
       <p class="auth-privacy">لا تشارك كلمة المرور مع أي شخص.</p>
     </dialog>
@@ -196,6 +196,6 @@
       <button class="dialog-close" type="button" aria-label="إغلاق" data-close-dialog>×</button>
       <div class="dialog-success-icon">✓</div><p class="section-kicker">معاينة طلب تجريبي</p><h2>تفاصيل مشوارك جاهزة</h2><p class="dialog-message">هذه نسخة تجريبية؛ لم يُرسل طلب إلى سائق بعد. سنفعّل الحجز الحقيقي بعد ربط تسجيل الدخول والتسعيرة وخدمة توزيع الرحلات.</p><div id="offers-list" class="offers-list" hidden></div><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
     </dialog>
-    <script type="module" src="app.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script type="module" src="app.js"></script>
   </body>
 </html>

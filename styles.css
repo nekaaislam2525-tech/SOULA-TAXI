@@ -266,3 +266,20 @@ h1, h2, h3, p { margin-top: 0; }
 .driver-offer-box{display:grid;gap:10px;margin-top:12px}
 .driver-offer-box label{display:grid;gap:6px;color:#77877d;font-size:10px}
 @media(max-width:600px){.pricing-choice{padding:10px}.offer-row{align-items:flex-start;flex-direction:column}.offer-accept{width:100%}}
+
+/* Service additions */
+.service-form{max-width:760px;padding:24px;margin:0 auto;display:grid;gap:18px}
+.service-form form{display:grid;gap:13px}
+.service-form label{display:grid;gap:6px;color:#52665b;font-size:13px;font-weight:650}
+.service-form input,.service-form select,.service-form textarea{width:100%;box-sizing:border-box;border:1px solid #dce7df;border-radius:10px;padding:12px;background:#fff;color:#183b34;font:inherit}
+.service-form textarea{min-height:84px}
+.service-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.map-route-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#f7faf7}
+.map-route-controls button{border:1px solid #d9e8dd;border-radius:8px;padding:9px 12px;background:#fff;color:#245b43}
+.map-route-controls button.selected{background:#e5f4e9;border-color:#4f9476}
+#map-pick-hint{font-size:11px;color:#6e8175}
+#route-map{width:100%;height:460px;min-height:320px;z-index:1}
+.market-list{display:grid;gap:10px;margin-top:16px}
+.market-item{border:1px solid #e5eee7;border-radius:12px;padding:14px;display:grid;gap:6px}
+.market-item span{font-size:11px;color:#0c765b}.market-item p{margin:0;color:#73847a}
+@media(max-width:600px){.service-fields{grid-template-columns:1fr}#route-map{height:340px}}
