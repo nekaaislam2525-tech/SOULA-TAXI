@@ -229,3 +229,21 @@ h1, h2, h3, p { margin-top: 0; }
   main { padding-inline: 10px; }.booking-card { padding-inline: 12px; }.vehicle-art { width: 41px; }.vehicle-info small { font-size: 7px; }.payment-option { font-size: 7px; }.fare-estimate strong { font-size: 18px; }.primary-button { padding: 0 12px; gap: 10px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* SOULA TAXI authentication */
+.auth-dialog{width:min(94vw,470px);max-height:88vh;overflow:auto;border:1px solid #e5ece7;border-radius:24px;padding:28px;background:#fff;color:#183b34;box-shadow:0 24px 90px #092e2733}
+.auth-dialog::backdrop{background:#082b25a8;backdrop-filter:blur(4px)}
+.auth-heading h2{font-size:1.55rem;margin:7px 0}.auth-heading p{color:#71817a;margin:0 0 18px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1f5f2;border-radius:12px;padding:4px;margin:18px 0}
+.auth-tab{border:0;background:transparent;padding:11px;border-radius:9px;color:#66776f;font:inherit;cursor:pointer}.auth-tab.active{background:#fff;color:#0d6b57;box-shadow:0 2px 8px #102f2414;font-weight:700}
+.auth-form{display:grid;gap:13px}.auth-form[hidden],.driver-signup-fields[hidden]{display:none}
+.auth-form label{display:grid;gap:6px;font-size:.9rem;font-weight:650;color:#35564c}
+.auth-form input,.auth-form select{width:100%;min-height:45px;border:1px solid #dce6df;border-radius:10px;padding:10px 12px;background:#fbfdfb;color:#193c34;font:inherit;box-sizing:border-box}
+.auth-form input:focus,.auth-form select:focus{outline:2px solid #9bd5c2;border-color:#168368}
+.auth-submit{width:100%;justify-content:center;margin-top:6px}.auth-submit:disabled{opacity:.65;cursor:wait}
+.driver-signup-fields{display:grid;gap:12px;border:1px solid #dcebe3;background:#f7fbf8;border-radius:14px;padding:14px}
+.driver-fields-title{font-weight:800;margin:0;color:#0e6955}.driver-signup-fields small,.auth-privacy{color:#75857d;font-size:.78rem;line-height:1.7}
+.auth-two-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.auth-account-state{padding:13px;background:#eef8f2;border-radius:12px;color:#176c53;line-height:1.7;margin-top:14px}
+.auth-logout{width:100%;border:1px solid #f0d7d7;color:#a53f3f;background:#fff;border-radius:10px;padding:11px;margin-top:12px;font:inherit;cursor:pointer}
+.auth-privacy{text-align:center;margin:16px 0 0}
+@media(max-width:520px){.auth-dialog{padding:22px 17px;border-radius:18px}.auth-two-cols{grid-template-columns:1fr}}
