@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const supabase=createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",poll=null,watch=null,activeRide=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="fixed",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
@@ -67,7 +67,13 @@ async function applyDriver(v){
 $("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
 $("#logout-button").addEventListener("click",async()=>{const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").innerHTML=({standard:800,comfort:1200,family:1500}[vehicle]).toLocaleString("ar-DZ")+" <small>دج</small>"}));
-$$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
+$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
+$(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
+ pricingMode=b.dataset.pricingMode;
+ $(".pricing-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});
+ $("#offer-input").hidden=pricingMode!=="negotiable";
+ $("#customer-offer").required=pricingMode==="negotiable";
+}));
 async function geocode(label){
  const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=dz&q="+encodeURIComponent(label+", Algeria");
  const r=await fetch(u,{headers:{"Accept":"application/json","Accept-Language":"ar,fr"}});if(!r.ok)throw Error("تعذر البحث عن العنوان على الخريطة.");
@@ -86,15 +92,34 @@ $("#ride-form").addEventListener("submit",async e=>{
  const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;b.textContent="جارٍ إرسال الطلب…";
  try{
   const pickup=await pickupCoords(),dest=await geocode($("#destination").value.trim());
-  const r=await supabase.from("ride_requests").insert({pickup_label:$("#pickup").value.trim(),pickup_lat:pickup.lat,pickup_lng:pickup.lng,destination_label:$("#destination").value.trim(),destination_lat:dest.lat,destination_lng:dest.lng,service_type:vehicle,notes:"طريقة الدفع المفضلة: "+payNames[payment]}).select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
+  const customerOffer=pricingMode==="negotiable"?Number($("#customer-offer").value):null;if(pricingMode==="negotiable"&&(!Number.isFinite(customerOffer)||customerOffer<50||customerOffer>100000))throw Error("أدخل سعراً صحيحاً بين 50 و100000 دج.");\n  const r=await supabase.from("ride_requests").insert({pickup_label:$("#pickup").value.trim(),pickup_lat:pickup.lat,pickup_lng:pickup.lng,destination_label:$("#destination").value.trim(),destination_lat:dest.lat,destination_lng:dest.lng,service_type:vehicle,pricing_mode:pricingMode,customer_offer_dzd:customerOffer,notes:"طريقة الدفع المفضلة: "+payNames[payment]}).select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
   if(r.error)throw r.error;
   $("#dialog-destination").textContent=$("#destination").value.trim();$("#dialog-fare").textContent=Number(r.data.estimated_fare_dzd).toLocaleString("ar-DZ")+" دج";$("#dialog-payment").textContent=payNames[payment];
-  $(".dialog-message").textContent="تم تسجيل طلبك. نبحث عن سائق متاح قريب منك.";rideDialog.showModal();notify("تم إرسال طلب الرحلة.");
+  activeRequestId=r.data.id;$(".dialog-message").textContent=pricingMode==="negotiable"?"تم نشر طلبك. انتظر عروض السائقين واختر السعر المناسب.":"تم تسجيل طلبك. نبحث عن سائق متاح قريب منك.";$("#offers-list").hidden=pricingMode!=="negotiable";$("#offers-list").innerHTML="";rideDialog.showModal();if(pricingMode==="negotiable")startOfferPolling();notify("تم إرسال طلب الرحلة.");
  }catch(err){if((err.message||"").includes("Taxi fare settings are not configured yet"))notify("الحجز غير متاح حتى تضبط الإدارة تسعيرة الرحلات.");else notify(err.message||"تعذر إرسال الطلب.");}
  finally{b.disabled=false;b.innerHTML='اطلب سيارة <span class="button-arrow">←</span>'}
 });
-$$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>rideDialog.close()));
-rideDialog.addEventListener("click",e=>{if(e.target===rideDialog)rideDialog.close()});
+$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{rideDialog.close();stopOfferPolling()}));
+rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){rideDialog.close();stopOfferPolling()}});
+
+function stopOfferPolling(){if(offerPoll)clearInterval(offerPoll);offerPoll=null}
+async function startOfferPolling(){
+ stopOfferPolling();await loadCustomerOffers();offerPoll=setInterval(loadCustomerOffers,8000);
+}
+async function loadCustomerOffers(){
+ if(!activeRequestId)return;
+ const r=await supabase.from("ride_offers").select("id,driver_id,offered_fare_dzd,message,status,created_at").eq("request_id",activeRequestId).order("created_at",{ascending:false});
+ if(r.error){notify("تعذر تحميل عروض السائقين: "+r.error.message);return}
+ const host=$("#offers-list");if(!host)return;
+ const offers=r.data||[];
+ if(!offers.length){host.innerHTML='<p class="offers-empty">لم تصل عروض بعد. سنبحث تلقائياً كل عدة ثوانٍ.</p>';return}
+ host.innerHTML='<h3>عروض السائقين</h3>'+offers.map(o=>'<div class="offer-row"><div><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong><small>سائق معتمد · '+(o.status==="pending"?"بانتظار اختيارك":o.status==="accepted"?"تم قبول العرض":"غير متاح")+'</small></div>'+(o.status==="pending"?'<button type="button" class="offer-accept" data-offer-id="'+o.id+'">اختر هذا العرض</button>':'')+'</div>').join("");
+ host.querySelectorAll("[data-offer-id]").forEach(b=>b.addEventListener("click",async()=>{
+  b.disabled=true;const a=await supabase.rpc("customer_accept_ride_offer",{p_offer_id:b.dataset.offerId});
+  if(a.error){b.disabled=false;notify("تعذر قبول العرض: "+a.error.message);return}
+  stopOfferPolling();host.innerHTML='<p class="offers-empty">تم قبول العرض! السائق سيبدأ بالتوجه إليك.</p>';notify("تم تأكيد الرحلة بالسعر المتفق عليه.");
+ }));
+}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function pendingDriver(status){const text={pending:"طلبك قيد مراجعة الإدارة",rejected:"تم رفض الطلب. تواصل مع الإدارة.",blocked:"تم إيقاف حساب السائق."};$(".request-card").innerHTML='<div class="ride-complete"><div class="dialog-success-icon">…</div><span class="section-kicker">حالة حساب السائق</span><h2>'+ (text[status]||text.pending)+'</h2><p class="heading-subtitle">لن تستقبل الرحلات حتى اعتماد السائق والمركبة.</p></div>';$("#online-toggle").disabled=true;$("#online-toggle").setAttribute("aria-pressed","false");$("#online-toggle").querySelector("span:nth-child(2)").textContent="بانتظار الاعتماد"}
 async function loadDriver(){
@@ -106,11 +131,16 @@ async function loadDriver(){
  if(poll)clearInterval(poll);poll=setInterval(async()=>{if(driver?.is_online){await loadActiveRide();if(!activeRide)await loadRequests()}},12000);
 }
 async function loadRequests(){
- const r=await supabase.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type").in("status",["requested","searching"]).order("created_at").limit(1);
+ const r=await supabase.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type,pricing_mode,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
  if(r.error)return notify("تعذر تحميل الطلبات: "+r.error.message);
  const card=$(".request-card");if(!r.data?.length){card.innerHTML='<div class="ride-complete"><span class="section-kicker">لا توجد طلبات حاليًا</span><h2>أنت متصل وجاهز</h2><p class="heading-subtitle">ستظهر طلبات الركاب هنا.</p></div>';return}
- const x=r.data[0];card.innerHTML='<div class="request-title"><div><span class="section-kicker">طلب رحلة حقيقي</span><h2>طلب جديد</h2></div><span class="request-timer">مباشر</span></div><div class="request-route"><div class="route-step"><span class="route-dot start"></span><span><small>الانطلاق</small><strong>'+esc(x.pickup_label)+'</strong></span></div><div class="request-route-line"></div><div class="route-step"><span class="route-dot end"></span><span><small>الوجهة</small><strong>'+esc(x.destination_label)+'</strong></span></div></div><div class="request-details"><span>'+Number(x.estimated_distance_km||0).toFixed(1)+' كم · '+(x.estimated_duration_min||"—")+' دقيقة</span><span>'+esc(carNames[x.service_type])+'</span></div><div class="request-price"><span>السعر التقديري</span><strong>'+Number(x.estimated_fare_dzd||0).toLocaleString("ar-DZ")+' <small>دج</small></strong></div><button class="accept-button" id="accept-live" style="width:100%">قبول الرحلة ←</button>';
- $("#accept-live").addEventListener("click",async()=>{const a=await supabase.rpc("driver_accept_ride_request",{p_request_id:x.id});if(a.error)return notify("تعذر قبول الرحلة: "+a.error.message);notify("تم قبول الرحلة.");await loadActiveRide()});
+ const x=r.data[0],neg=x.pricing_mode==="negotiable";
+ const existing=neg?await supabase.from("ride_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle():{data:null,error:null};
+ if(existing.error)return notify("تعذر التحقق من عرضك: "+existing.error.message);
+ const offerUI=neg?(existing.data?'<p class="offers-empty">أرسلت عرضاً بقيمة '+Number(existing.data.offered_fare_dzd).toLocaleString("ar-DZ")+' دج. '+(existing.data.status==="pending"?"بانتظار رد الراكب.":"حالة العرض: "+existing.data.status)+'</p>':'<div class="driver-offer-box"><label>السعر الذي تعرضه (دج)<input id="driver-offer-price" type="number" min="50" max="100000" step="50" inputmode="numeric" value="'+Number(x.customer_offer_dzd||x.estimated_fare_dzd||0)+'"></label><button class="accept-button" id="send-offer" style="width:100%">إرسال عرض السعر</button></div>'):'<button class="accept-button" id="accept-live" style="width:100%">قبول الرحلة ←</button>';
+ card.innerHTML='<div class="request-title"><div><span class="section-kicker">طلب رحلة حقيقي</span><h2>'+(neg?"الراكب يقترح سعراً":"طلب جديد")+'</h2></div><span class="request-timer">مباشر</span></div><div class="request-route"><div class="route-step"><span class="route-dot start"></span><span><small>الانطلاق</small><strong>'+esc(x.pickup_label)+'</strong></span></div><div class="request-route-line"></div><div class="route-step"><span class="route-dot end"></span><span><small>الوجهة</small><strong>'+esc(x.destination_label)+'</strong></span></div></div><div class="request-details"><span>'+Number(x.estimated_distance_km||0).toFixed(1)+' كم · '+(x.estimated_duration_min||"—")+' دقيقة</span><span>'+esc(carNames[x.service_type])+'</span></div><div class="request-price"><span>'+(neg?"سعر الراكب المقترح":"السعر التقديري")+'</span><strong>'+Number((neg?x.customer_offer_dzd:x.estimated_fare_dzd)||0).toLocaleString("ar-DZ")+' <small>دج</small></strong></div>'+offerUI;
+ if(neg&&!existing.data)$("#send-offer").addEventListener("click",async()=>{const price=Number($("#driver-offer-price").value);if(!Number.isFinite(price)||price<50||price>100000)return notify("أدخل سعراً بين 50 و100000 دج.");const b=$("#send-offer");b.disabled=true;const a=await supabase.from("ride_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});b.disabled=false;if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرضك للراكب.");await loadRequests()});
+ if(!neg)$("#accept-live").addEventListener("click",async()=>{const a=await supabase.rpc("driver_accept_ride_request",{p_request_id:x.id});if(a.error)return notify("تعذر قبول الرحلة: "+a.error.message);notify("تم قبول الرحلة.");await loadActiveRide()});
 }
 async function loadActiveRide(){
  const r=await supabase.from("rides").select("id,status,ride_requests(pickup_label,destination_label,estimated_fare_dzd)").eq("driver_id",user.id).in("status",["accepted","driver_arriving","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
