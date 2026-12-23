@@ -28,7 +28,7 @@ async function refreshAccount(session){
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
- driver=d.data;updateAccountUI();await setPresence(true);
+ driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
  if(profile.account_role==="admin")panel("admin");else if(profile.account_role==="driver"){panel("driver");await loadDriver()}else panel("rider");
 }
 supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
@@ -36,7 +36,7 @@ supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>openAuth());
 $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
-$$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>auth.close()));
+$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 auth.addEventListener("click",e=>{if(e.target===auth&&user)auth.close()});
 $("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
@@ -142,6 +142,7 @@ async function geocode(label){
  return {lat:Number(rows[0].lat),lng:Number(rows[0].lon)};
 }
 async function pickupCoords(){const x=$("#pickup");if(x.dataset.lat&&x.dataset.lng)return{lat:Number(x.dataset.lat),lng:Number(x.dataset.lng)};return geocode(x.value.trim())}
+async function destinationCoords(){const x=$("#destination");if(x.dataset.lat&&x.dataset.lng)return{lat:Number(x.dataset.lat),lng:Number(x.dataset.lng)};return geocode(x.value.trim())}
 $("#pickup").addEventListener("input",e=>{delete e.target.dataset.lat;delete e.target.dataset.lng});
 $(".locate-button").addEventListener("click",()=>{
  if(!navigator.geolocation)return notify("GPS غير مدعوم في جهازك.");notify("جارٍ تحديد موقعك…");
@@ -156,8 +157,11 @@ $("#ride-form").addEventListener("submit",async e=>{
  b.disabled=true;
  b.textContent="جارٍ إرسال الطلب…";
  try{
+  const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();
+  if(identity.error)throw identity.error;
+  if(identity.data?.status!=="approved")throw new Error(identity.data?.status==="pending"?"وثيقة الهوية قيد المراجعة. يمكنك طلب الرحلة بعد اعتمادها من الإدارة.":"يجب رفع بطاقة التعريف أو رخصة السياقة وإرسالها للمراجعة قبل أول طلب.");
   const pickup=await pickupCoords();
-  const dest=await geocode($("#destination").value.trim());
+  const dest=await destinationCoords();
   let customerOffer=null;
   if(pricingMode==="negotiable"){
    customerOffer=Number($("#customer-offer").value);
@@ -297,7 +301,7 @@ if(mainEl){
  mainEl.append(marketPanel);
 }
 $$(".role-button").forEach(b=>{if(b.dataset.view==="truck"||b.dataset.view==="market")b.addEventListener("click",()=>{if(!user)return openAuth();panel(b.dataset.view);if(b.dataset.view==="market")loadMarketplace();});});
-$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
+$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية قبل طلب النقل.");const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
 async function loadTruckOffers(id){const host=$("#truck-offers");const r=await supabase.from("truck_offers").select("id,driver_id,offered_fare_dzd,message,status").eq("request_id",id).order("created_at",{ascending:false});if(r.error){host.textContent=r.error.message;return;}host.innerHTML="<h3>عروض السائقين</h3>"+(r.data||[]).map(o=>'<div class="offer-row"><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong>'+(o.status==="pending"?'<button class="offer-accept" data-truck-offer="'+o.id+'">قبول العرض</button>':esc(o.status))+'</div>').join("");host.querySelectorAll("[data-truck-offer]").forEach(b=>b.onclick=async()=>{const a=await supabase.rpc("customer_accept_truck_offer",{p_offer_id:b.dataset.truckOffer});if(a.error)return notify(a.error.message);notify("تم قبول عرض الشاحنة.");loadTruckOffers(id);});}
 $("#market-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const r=await supabase.from("marketplace_ads").insert({owner_id:user.id,ad_type:$("#market-type").value,title:$("#market-title").value.trim(),category:$("#market-category").value.trim(),description:$("#market-description").value.trim(),price_dzd:$("#market-price").value?Number($("#market-price").value):null,contact_phone:$("#market-phone").value.trim()||profile?.phone,status:"pending"});if(r.error)return notify("تعذر إرسال الإعلان: "+r.error.message);e.target.reset();notify("تم إرسال الإعلان للمراجعة قبل النشر.");});
 async function loadMarketplace(){const r=await supabase.from("marketplace_ads").select("id,ad_type,title,description,category,price_dzd,contact_phone,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);const host=$("#market-list");if(r.error){host.textContent="تعذر تحميل الإعلانات.";return;}host.innerHTML=(r.data||[]).map(a=>'<article class="market-item"><b>'+esc(a.title)+'</b><span>'+(a.ad_type==="sell"?"للبيع":"مطلوب للشراء")+'</span><p>'+esc(a.description)+'</p><strong>'+(a.price_dzd?Number(a.price_dzd).toLocaleString("ar-DZ")+" دج":"السعر عند التواصل")+'</strong></article>').join("")||"<p>لا توجد إعلانات منشورة حالياً.</p>";}
