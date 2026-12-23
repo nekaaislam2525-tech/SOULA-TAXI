@@ -79,6 +79,16 @@
                   <button class="payment-option" type="button" data-payment="wallet" aria-pressed="false"><span class="payment-icon wallet-icon">◈</span><span>محفظة</span></button>
                 </div>
 
+                <div class="pricing-choice">
+                  <span class="section-kicker">طريقة تحديد السعر</span>
+                  <div class="pricing-options">
+                    <button type="button" class="pricing-option selected" data-pricing-mode="fixed" aria-pressed="true">سعر التطبيق</button>
+                    <button type="button" class="pricing-option" data-pricing-mode="negotiable" aria-pressed="false">اقترح سعرك</button>
+                  </div>
+                  <label class="offer-input" id="offer-input" hidden>السعر الذي تقترحه (دج)
+                    <input id="customer-offer" type="number" min="50" max="100000" step="50" inputmode="numeric" placeholder="مثال: 700">
+                  </label>
+                </div>
                 <div class="booking-footer"><div class="fare-estimate"><span>السعر التقديري</span><strong id="fare">800 <small>دج</small></strong></div><button class="primary-button" type="submit">اطلب سيارة <span class="button-arrow">←</span></button></div>
                 <p class="fine-print"><span>◈</span> السعر تقديري وقد يتغير حسب حركة المرور.</p>
               </form>
@@ -184,7 +194,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog class="ride-dialog" id="ride-dialog">
       <button class="dialog-close" type="button" aria-label="إغلاق" data-close-dialog>×</button>
-      <div class="dialog-success-icon">✓</div><p class="section-kicker">معاينة طلب تجريبي</p><h2>تفاصيل مشوارك جاهزة</h2><p class="dialog-message">هذه نسخة تجريبية؛ لم يُرسل طلب إلى سائق بعد. سنفعّل الحجز الحقيقي بعد ربط تسجيل الدخول والتسعيرة وخدمة توزيع الرحلات.</p><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
+      <div class="dialog-success-icon">✓</div><p class="section-kicker">معاينة طلب تجريبي</p><h2>تفاصيل مشوارك جاهزة</h2><p class="dialog-message">هذه نسخة تجريبية؛ لم يُرسل طلب إلى سائق بعد. سنفعّل الحجز الحقيقي بعد ربط تسجيل الدخول والتسعيرة وخدمة توزيع الرحلات.</p><div id="offers-list" class="offers-list" hidden></div><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
     </dialog>
     <script type="module" src="app.js"></script>
   </body>
