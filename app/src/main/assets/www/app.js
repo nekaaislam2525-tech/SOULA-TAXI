@@ -136,7 +136,30 @@ document.querySelector("#more-cars").addEventListener("click", () => {
 });
 
 document.querySelector(".locate-button").addEventListener("click", () => {
-  showToast("لتحديد موقعك الحقيقي، يلزم تفعيل خدمة الخرائط.");
+  const pickupInput = document.querySelector("#pickup");
+  if (!("geolocation" in navigator)) {
+    showToast("تحديد الموقع غير مدعوم في هذا الجهاز.");
+    return;
+  }
+  showToast("جارٍ تحديد موقعك الحالي…");
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const { latitude, longitude, accuracy } = position.coords;
+      pickupInput.dataset.latitude = String(latitude);
+      pickupInput.dataset.longitude = String(longitude);
+      pickupInput.value = `موقعي الحالي (دقة ±${Math.round(accuracy)}م)`;
+      showToast("تم تحديد موقعك. ربط الحجز الفعلي ما زال قيد التطوير.");
+    },
+    (error) => {
+      const messages = {
+        1: "اسمح للتطبيق بالوصول إلى الموقع من إعدادات الهاتف.",
+        2: "تعذر تحديد الموقع. تحقق من GPS ثم أعد المحاولة.",
+        3: "انتهت مهلة تحديد الموقع. حاول مرة أخرى."
+      };
+      showToast(messages[error.code] || "تعذر تحديد موقعك الحالي.");
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+  );
 });
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
