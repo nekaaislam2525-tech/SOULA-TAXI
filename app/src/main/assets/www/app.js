@@ -31,6 +31,15 @@ async function refreshAccount(session){
  driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
  if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
 }
+
+const appUpdateButton=$("#app-update-button");
+appUpdateButton?.addEventListener("click",()=>{
+ const url="https://github.com/nekaaislam2525-tech/SOULA-TAXI/actions/workflows/build-apk.yml";
+ notify("افتح صفحة البناء في GitHub ثم نزّل أحدث ملف SOULA-TAXI-debug-apk من Artifacts.");
+ if(window.SoulaNative?.openExternal)window.SoulaNative.openExternal(url);
+ else window.open(url,"_blank","noopener");
+});
+
 supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
 supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.account_role!=="admin")ensureIdentityWidget();});
@@ -95,21 +104,32 @@ $("#signup-form").addEventListener("submit",async e=>{
  }finally{b.disabled=false;b.textContent=original;}
 });
 async function uploadIdentityDocument(file,documentType){
- if(!user)return "يجب تسجيل الدخول أولاً.";
- if(!(file instanceof File)||!file.size)return "صورة بطاقة التعريف أو رخصة السياقة مطلوبة لإكمال التسجيل.";
- if(file.size>5*1024*1024)return "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
- if(!["image/jpeg","image/png","image/webp"].includes(file.type))return "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.";
- const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
- const path=user.id+"/"+Date.now()+"."+ext;
- const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:file.type,upsert:true});
- if(up.error)return "تعذر رفع الوثيقة بشكل آمن: "+up.error.message;
- const old=await supabase.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
- let saved;
- if(old.data?.status==="rejected")saved=await supabase.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id);
- else if(old.data)saved={error:null};
- else saved=await supabase.from("customer_identity_verifications").insert({user_id:user.id,object_path:path,document_type:documentType,status:"pending"});
- if(saved.error)return "تم رفع الصورة لكن تعذر تسجيل طلب التحقق: "+saved.error.message;
- return null;
+ try{
+  if(!user)return "يجب تسجيل الدخول أولاً.";
+  if(!(file instanceof File)||!file.size)return "اختر صورة بطاقة التعريف أو رخصة السياقة أولاً.";
+  if(file.size>5*1024*1024)return "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type))return "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.";
+  if(!["national_id","driver_license"].includes(documentType))return "نوع الوثيقة غير صحيح.";
+  const old=await supabase.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
+  if(old.error)throw old.error;
+  if(old.data?.status==="approved")return "تم اعتماد وثيقتك بالفعل.";
+  if(old.data?.status==="pending")return "وثيقتك قيد المراجعة بالفعل. انتظر قرار الإدارة.";
+  const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+  const path=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+  const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:file.type,upsert:false});
+  if(up.error)throw up.error;
+  let saved;
+  if(old.data?.status==="rejected"){
+   saved=await supabase.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id).eq("status","rejected");
+  }else{
+   saved=await supabase.from("customer_identity_verifications").insert({user_id:user.id,object_path:path,document_type:documentType,status:"pending"});
+  }
+  if(saved.error)throw saved.error;
+  return null;
+ }catch(error){
+  console.error("Identity upload failed:",error);
+  return "تعذر إرسال الوثيقة: "+(error?.message||"خطأ غير معروف");
+ }
 }
 async function setPresence(online){
  if(!user)return;
@@ -325,11 +345,14 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)setPresence
 /* Admin verification, marketplace moderation, advertisements and truck-driver inbox */
 async function ensureIdentityWidget(){
  if(!user)return;
- const r=await supabase.from("customer_identity_verifications").select("status,document_type").eq("user_id",user.id).maybeSingle();
  const host=$("#auth-account-state");if(!host)return;
+ host.textContent="جارٍ فحص حالة وثيقة الهوية…";host.hidden=false;
+ const r=await supabase.from("customer_identity_verifications").select("status,document_type").eq("user_id",user.id).maybeSingle();
+ if(r.error){host.textContent="تعذر تحميل حالة الوثيقة: "+r.error.message;return;}
  if(r.data?.status==="approved"){host.textContent="تم التحقق من وثيقتك. يمكنك استخدام خدمات SOULA TAXI.";return;}
- host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>ارفع صورة بطاقة التعريف أو رخصة السياقة. لا تظهر الصورة للسائقين، وتراجعها الإدارة فقط.</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الحالة: '+(r.data?.status==="pending"?"قيد المراجعة":r.data?.status==="rejected"?"مرفوضة — يمكنك إعادة الإرسال":"لم تُرسل بعد")+'</small>';
- $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const file=$("#identity-self-file").files[0],err=await uploadIdentityDocument(file,$("#identity-self-type").value);if(err)return notify(err);notify("تم إرسال الوثيقة للمراجعة.");await ensureIdentityWidget();});
+ if(r.data?.status==="pending"){host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. انتظر الموافقة قبل طلب الرحلات.</p>";return;}
+ host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>اختر صورة واضحة لبطاقة التعريف أو رخصة السياقة. لا تظهر الصورة للسائقين، وتراجعها الإدارة فقط.</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الحالة: '+(r.data?.status==="rejected"?"مرفوضة — يمكنك إعادة الإرسال":"لم تُرسل بعد")+'</small>';
+ $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,file=$("#identity-self-file").files[0],button=form.querySelector("button");button.disabled=true;button.textContent="جارٍ رفع الوثيقة…";const err=await uploadIdentityDocument(file,$("#identity-self-type").value);button.disabled=false;button.textContent="إرسال الوثيقة بأمان";if(err)return notify(err);notify("تم إرسال الوثيقة بنجاح وهي الآن قيد المراجعة.");await ensureIdentityWidget();});
 }
 function ensureAdminPanels(){
  const admin=$('[data-panel="admin"]');if(!admin||$("#soula-admin-tools"))return;
