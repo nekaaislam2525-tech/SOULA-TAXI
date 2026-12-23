@@ -33,7 +33,7 @@ async function refreshAccount(session){
 }
 supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
 supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
-$("#profile-button").addEventListener("click",()=>openAuth());
+$("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.account_role!=="admin")ensureIdentityWidget();});
 $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 $("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
@@ -66,6 +66,7 @@ $("#login-form").addEventListener("submit",async e=>{
   if(error)throw error;
   if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
   await refreshAccount(data.session);
+  if(profile?.account_role!=="admin"){await ensureIdentityWidget();const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.data?.status!=="approved"){notify("أكمل التحقق من الهوية أولاً. لن تظهر وثيقتك للسائقين.");return;}}
   auth.close();notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
  }catch(err){
   const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
@@ -308,7 +309,7 @@ async function loadTruckOffers(id){const host=$("#truck-offers");const r=await s
 $("#market-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const r=await supabase.from("marketplace_ads").insert({owner_id:user.id,ad_type:$("#market-type").value,title:$("#market-title").value.trim(),category:$("#market-category").value.trim(),description:$("#market-description").value.trim(),price_dzd:$("#market-price").value?Number($("#market-price").value):null,contact_phone:$("#market-phone").value.trim()||profile?.phone,status:"pending"});if(r.error)return notify("تعذر إرسال الإعلان: "+r.error.message);e.target.reset();notify("تم إرسال الإعلان للمراجعة قبل النشر.");});
 async function loadMarketplace(){const r=await supabase.from("marketplace_ads").select("id,ad_type,title,description,category,price_dzd,contact_phone,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);const host=$("#market-list");if(r.error){host.textContent="تعذر تحميل الإعلانات.";return;}host.innerHTML=(r.data||[]).map(a=>'<article class="market-item"><b>'+esc(a.title)+'</b><span>'+(a.ad_type==="sell"?"للبيع":"مطلوب للشراء")+'</span><p>'+esc(a.description)+'</p><strong>'+(a.price_dzd?Number(a.price_dzd).toLocaleString("ar-DZ")+" دج":"السعر عند التواصل")+'</strong></article>').join("")||"<p>لا توجد إعلانات منشورة حالياً.</p>";}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)setPresence(false);else if(user)setPresence(true);});
-setTimeout(()=>{if(user){$(".app-shell").hidden=false;initRouteMap();}else{openAuth("login");}},300);
+
 
 /* Admin verification, marketplace moderation, advertisements and truck-driver inbox */
 async function ensureIdentityWidget(){
