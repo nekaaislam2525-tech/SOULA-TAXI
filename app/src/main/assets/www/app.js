@@ -25,6 +25,7 @@ async function refreshAccount(session){
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
+ if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();
  if(profile.account_role==="admin")panel("admin");else if(profile.account_role==="driver"){panel("driver");await loadDriver()}else panel("rider");
@@ -35,7 +36,16 @@ $("#profile-button").addEventListener("click",()=>openAuth());
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 $$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>auth.close()));
 auth.addEventListener("click",e=>{if(e.target===auth)auth.close()});
-$('select[name="account_type"]').addEventListener("change",e=>$("#driver-signup-fields").hidden=e.target.value!=="driver");
+const accountTypeSelect=$('select[name="account_type"]');
+const driverSignupFields=$("#driver-signup-fields");
+function syncDriverSignupFields(){
+ const isDriver=accountTypeSelect.value==="driver";
+ driverSignupFields.hidden=!isDriver;
+ const requiredNames=["license_number","make","model","plate_number"];
+ driverSignupFields.querySelectorAll("input").forEach(input=>{input.required=isDriver&&requiredNames.includes(input.name)});
+}
+accountTypeSelect.addEventListener("change",syncDriverSignupFields);
+syncDriverSignupFields();
 $$(".role-button").forEach(b=>b.addEventListener("click",()=>{
  const v=b.dataset.view;if(!user)return openAuth();if(v==="admin"&&profile?.account_role!=="admin")return notify("هذه الصفحة للإدارة فقط.");
  if(v==="driver"&&profile?.account_role!=="driver")return notify(driver?"طلب السائق قيد المراجعة.":"قدّم طلب انضمام من نموذج الحساب الجديد.");
