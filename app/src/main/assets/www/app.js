@@ -12,7 +12,9 @@ function openAuth(v="login"){authMode(v);if(!auth.open)auth.showModal()}
 function updateAccountUI(){
  const name=profile?.full_name||user?.email||"تسجيل الدخول";
  $("#profile-button .profile-name").textContent=name;$("#profile-button .avatar").textContent=name.charAt(0)||"؟";
- $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;\n $("#login-form").hidden=!!user;$("#signup-form").hidden=!!user;$(".auth-tabs").hidden=!!user;\n $("#driver-application-form").hidden=!user||profile?.account_role==="driver"||!!driver;
+ $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;
+ $("#login-form").hidden=!!user;$("#signup-form").hidden=!!user;$(".auth-tabs").hidden=!!user;
+ $("#driver-application-form").hidden=!user||profile?.account_role==="driver"||!!driver;
  if(user)$("#auth-account-state").textContent=profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب راكب. الحجز متاح بعد ضبط أسعار الرحلات.";
  const admin=$('.role-button[data-view="admin"]'), drv=$('.role-button[data-view="driver"]');
  admin.hidden=profile?.account_role!=="admin";drv.hidden=profile?.account_role!=="driver"&&!driver;
