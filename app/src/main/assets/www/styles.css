@@ -247,3 +247,4 @@ h1, h2, h3, p { margin-top: 0; }
 .auth-logout{width:100%;border:1px solid #f0d7d7;color:#a53f3f;background:#fff;border-radius:10px;padding:11px;margin-top:12px;font:inherit;cursor:pointer}
 .auth-privacy{text-align:center;margin:16px 0 0}
 @media(max-width:520px){.auth-dialog{padding:22px 17px;border-radius:18px}.auth-two-cols{grid-template-columns:1fr}}
+.driver-application{border-top:1px solid #e6eee8;padding-top:15px;margin-top:16px}.driver-application[hidden]{display:none}.auth-tabs[hidden]{display:none}
