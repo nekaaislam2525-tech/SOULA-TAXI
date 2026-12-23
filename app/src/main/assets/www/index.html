@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0d443c">
+    <meta name="description" content="SOULA TAXI — تنقّل بسهولة وأمان في مدينتك.">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <title>SOULA TAXI — تنقّل بطريقتك</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="SOULA TAXI، الصفحة الرئيسية">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40"><path d="M8 26.5 12.2 15a4 4 0 0 1 3.8-2.7h8a4 4 0 0 1 3.8 2.7L32 26.5v5h-3.4v-3H11.4v3H8v-5Zm5.1-3.3h13.8l-2.4-6.7h-9l-2.4 6.7ZM12.3 26a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm15.4 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM15 9.5h10v2.8H15V9.5Z"/></svg>
+          </span>
+          <span class="brand-copy"><strong>SOULA</strong><small>تنقّل بطريقتك</small></span>
+        </a>
+
+        <div class="city-pill"><span class="pulse-dot"></span><span>الجزائر العاصمة</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></div>
+
+        <nav class="role-switch" aria-label="اختر الواجهة">
+          <button class="role-button active" type="button" data-view="rider">الراكب</button>
+          <button class="role-button" type="button" data-view="driver">السائق</button>
+          <button class="role-button" type="button" data-view="admin">الإدارة</button>
+        </nav>
+
+        <button class="profile-button" type="button" aria-label="الملف الشخصي">
+          <span class="avatar">س</span><span class="profile-name">سارة بن صالح</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+      </header>
+
+      <main>
+        <section class="view-panel rider-view active" data-panel="rider">
+          <div class="page-heading">
+            <div><p class="eyebrow"><span class="sparkle">✳</span> رحلتك تبدأ هنا</p><h1>إلى أين نذهب <span class="heading-dot">اليوم؟</span></h1><p class="heading-subtitle">مشوارك القادم، بخطوات بسيطة وراحة بال.</p></div>
+            <div class="secure-note"><span class="secure-icon">✓</span> رحلات آمنة على مدار الساعة</div>
+          </div>
+          <div class="rider-layout">
+            <section class="booking-card card">
+              <div class="card-heading"><div><span class="section-kicker">احجز مشوارك</span><h2>حدد وجهتك</h2></div><span class="step-badge">01 <span>/ 02</span></span></div>
+
+              <form id="ride-form">
+                <div class="route-fields">
+                  <div class="route-rail" aria-hidden="true"><span class="rail-origin"></span><span class="rail-line"></span><span class="rail-destination"></span></div>
+                  <label class="field-label" for="pickup">موقع الانطلاق
+                    <span class="input-wrap"><input id="pickup" name="pickup" value="باب الوادي، الجزائر" autocomplete="street-address" required><button class="locate-button" type="button" aria-label="استخدم موقعي الحالي"><svg viewBox="0 0 20 20"><path d="M10 2v2m0 12v2M2 10h2m12 0h2M10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg></button></span>
+                  </label>
+                  <label class="field-label" for="destination">إلى أين؟
+                    <span class="input-wrap"><input id="destination" name="destination" placeholder="أدخل عنوان الوصول" required><span class="destination-hint">مثال: مطار هواري بومدين</span></span>
+                  </label>
+                </div>
+
+                <div class="form-divider"></div>
+                <div class="section-row"><div><span class="section-kicker">اختر سيارتك</span><h3>مشوار يناسبك</h3></div><button class="text-button" type="button" id="more-cars">عرض الكل <span>←</span></button></div>
+                <div class="vehicle-list" role="group" aria-label="نوع السيارة">
+                  <button class="vehicle-option selected" type="button" data-vehicle="standard" aria-pressed="true">
+                    <span class="vehicle-art car-standard"><svg viewBox="0 0 64 42"><path d="m8 26 4-11a5 5 0 0 1 5-3h28a5 5 0 0 1 5 3l5 11v9h-5v-4H13v4H8v-9Zm8-3h31l-4-8H19l-3 8Zm2 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm27 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg></span>
+                    <span class="vehicle-info"><strong>سولا عادي</strong><small>حتى 4 ركاب · 4 دقائق</small></span><span class="vehicle-price">800 <small>دج</small></span>
+                  </button>
+                  <button class="vehicle-option" type="button" data-vehicle="comfort" aria-pressed="false">
+                    <span class="vehicle-art car-comfort"><svg viewBox="0 0 64 42"><path d="m8 26 4-11a5 5 0 0 1 5-3h28a5 5 0 0 1 5 3l5 11v9h-5v-4H13v4H8v-9Zm8-3h31l-4-8H19l-3 8Zm2 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm27 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg></span>
+                    <span class="vehicle-info"><strong>سولا كومفورت</strong><small>راحة أكثر · 6 دقائق</small></span><span class="vehicle-price">1,200 <small>دج</small></span>
+                  </button>
+                  <button class="vehicle-option" type="button" data-vehicle="family" aria-pressed="false">
+                    <span class="vehicle-art car-family"><svg viewBox="0 0 64 42"><path d="m8 26 4-11a5 5 0 0 1 5-3h28a5 5 0 0 1 5 3l5 11v9h-5v-4H13v4H8v-9Zm8-3h31l-4-8H19l-3 8Zm2 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm27 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg></span>
+                    <span class="vehicle-info"><strong>سولا عائلية</strong><small>مساحة أكبر · 8 دقائق</small></span><span class="vehicle-price">1,500 <small>دج</small></span>
+                  </button>
+                </div>
+
+                <div class="section-row payment-heading"><div><span class="section-kicker">الدفع</span><h3>كيف تحب تدفع؟</h3></div><span class="payment-safe">دفع آمن <span>✓</span></span></div>
+                <div class="payment-options" role="group" aria-label="طريقة الدفع">
+                  <button class="payment-option selected" type="button" data-payment="cash" aria-pressed="true"><span class="payment-icon cash-icon">دج</span><span>نقدًا</span></button>
+                  <button class="payment-option" type="button" data-payment="baridimob" aria-pressed="false"><span class="payment-icon baridi-icon">ب</span><span>بريدي موب</span></button>
+                  <button class="payment-option" type="button" data-payment="card" aria-pressed="false"><span class="payment-icon card-icon">▰</span><span>بطاقة</span></button>
+                  <button class="payment-option" type="button" data-payment="wallet" aria-pressed="false"><span class="payment-icon wallet-icon">◈</span><span>محفظة</span></button>
+                </div>
+
+                <div class="booking-footer"><div class="fare-estimate"><span>السعر التقديري</span><strong id="fare">800 <small>دج</small></strong></div><button class="primary-button" type="submit">اطلب سيارة <span class="button-arrow">←</span></button></div>
+                <p class="fine-print"><span>◈</span> السعر تقديري وقد يتغير حسب حركة المرور.</p>
+              </form>
+            </section>
+
+            <section class="map-card card" aria-label="خريطة توضيحية لمدينة الجزائر">
+              <div class="map-topline"><span class="map-live"><span></span> قريب منك الآن</span><button class="map-expand" type="button" aria-label="توسيع الخريطة">⤢</button></div>
+              <div class="map-art">
+                <svg class="map-lines" viewBox="0 0 800 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <rect width="800" height="720" fill="#e9f1e8"/>
+                  <path d="M-20 520C100 475 110 420 225 428s160 92 268 27 167-89 340-56v350H-20Z" fill="#d2e8df"/>
+                  <path d="M-40 106c170 88 166 171 298 181s186-112 321-80 120 159 280 183M12-20c56 159 129 201 107 339s-23 199 79 422M302-30c-6 131 57 178 31 297s-71 183-38 464M564-10c-63 116-21 186 7 284s-25 180 71 431M-30 320c164-1 214-57 333 17s154 106 252 65 153-20 277 2M-10 649c155-75 239-54 337-121s136-157 265-120 167 18 229-22" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+                  <path d="M-40 106c170 88 166 171 298 181s186-112 321-80 120 159 280 183M12-20c56 159 129 201 107 339s-23 199 79 422M302-30c-6 131 57 178 31 297s-71 183-38 464M564-10c-63 116-21 186 7 284s-25 180 71 431M-30 320c164-1 214-57 333 17s154 106 252 65 153-20 277 2M-10 649c155-75 239-54 337-121s136-157 265-120 167 18 229-22" fill="none" stroke="#d7dfd4" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M90 630c160-103 197-146 283-238s120-127 231-184 144-81 208-141" fill="none" stroke="#f8c56d" stroke-width="7" stroke-linecap="round"/>
+                  <path d="m394 385 56-46 60-25" fill="none" stroke="#0d7668" stroke-width="4" stroke-dasharray="8 8"/>
+                  <g fill="#cfe2c9"><path d="M79 202h75v58H79zM192 87h72v48h-72zM463 84h86v55h-86zM627 314h93v62h-93zM158 556h82v51h-82zM558 508h67v54h-67zM358 497h47v39h-47zM670 100h54v48h-54z"/></g>
+                  <g fill="#d8e6d3"><circle cx="267" cy="266" r="32"/><circle cx="516" cy="440" r="42"/><circle cx="695" cy="546" r="26"/><circle cx="89" cy="397" r="38"/></g>
+                  <text x="89" y="181" fill="#8a9b91" font-size="15" font-family="sans-serif">باب الوادي</text>
+                  <text x="558" y="184" fill="#8a9b91" font-size="15" font-family="sans-serif">القصبة</text>
+                  <text x="606" y="443" fill="#8a9b91" font-size="15" font-family="sans-serif">وسط المدينة</text>
+                  <text x="206" y="619" fill="#8a9b91" font-size="15" font-family="sans-serif">بولوغين</text>
+                </svg>
+                <div class="map-pin pickup-pin"><span class="pin-pulse"></span><span class="pin-dot"></span><small>انطلاقك</small></div>
+                <div class="map-pin dropoff-pin"><span class="drop-pin">✦</span><small>وجهتك</small></div>
+                <div class="map-car car-one">🚕</div><div class="map-car car-two">🚕</div><div class="map-car car-three">🚕</div>
+                <div class="map-zoom"><button type="button" aria-label="تكبير">+</button><button type="button" aria-label="تصغير">−</button></div>
+                <div class="map-attribution">خريطة توضيحية</div>
+              </div>
+              <div class="map-bottom"><div class="driver-avatars"><span>م</span><span>ي</span><span>ع</span><i>+8</i></div><div class="map-bottom-copy"><strong>12 سائقًا قريبًا منك</strong><small>متوسط الوصول خلال 4 دقائق</small></div><span class="availability-dot"></span></div>
+            </section>
+          </div>
+          <div class="trust-strip"><div><span class="trust-icon">✦</span><span><strong>سائقون موثوقون</strong><small>كل سائق تم التحقق منه</small></span></div><div><span class="trust-icon">◉</span><span><strong>تتبّع مباشر</strong><small>تابع رحلتك لحظة بلحظة</small></span></div><div><span class="trust-icon">♡</span><span><strong>دعم متواصل</strong><small>نحن هنا لمساعدتك دائمًا</small></span></div></div>
+        </section>
+
+        <section class="view-panel driver-view" data-panel="driver" hidden>
+          <div class="page-heading">
+            <div><p class="eyebrow"><span class="sparkle">✳</span> أهلاً بعودتك، ياسين</p><h1>ابدأ يومك <span class="heading-dot">بمشوار.</span></h1><p class="heading-subtitle">كل رحلة تقرّبك من هدفك.</p></div>
+            <button class="online-toggle" id="online-toggle" type="button" aria-pressed="true"><span class="online-dot"></span><span>متصل لاستقبال الطلبات</span><span class="toggle-knob"></span></button>
+          </div>
+          <div class="driver-grid">
+            <section class="driver-map card"><div class="map-topline"><span class="map-live"><span></span> أنت متصل الآن</span><span class="today-pill">اليوم · الأربعاء 23 ديسمبر</span></div><div class="map-art driver-map-art"><svg class="map-lines" viewBox="0 0 800 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="720" fill="#e9f1e8"/><path d="M-20 520C100 475 110 420 225 428s160 92 268 27 167-89 340-56v350H-20Z" fill="#d2e8df"/><path d="M-40 106c170 88 166 171 298 181s186-112 321-80 120 159 280 183M12-20c56 159 129 201 107 339s-23 199 79 422M302-30c-6 131 57 178 31 297s-71 183-38 464M564-10c-63 116-21 186 7 284s-25 180 71 431M-30 320c164-1 214-57 333 17s154 106 252 65 153-20 277 2M-10 649c155-75 239-54 337-121s136-157 265-120 167 18 229-22" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M-40 106c170 88 166 171 298 181s186-112 321-80 120 159 280 183M12-20c56 159 129 201 107 339s-23 199 79 422M302-30c-6 131 57 178 31 297s-71 183-38 464M564-10c-63 116-21 186 7 284s-25 180 71 431M-30 320c164-1 214-57 333 17s154 106 252 65 153-20 277 2M-10 649c155-75 239-54 337-121s136-157 265-120 167 18 229-22" fill="none" stroke="#d7dfd4" stroke-width="2" stroke-linecap="round"/><path d="M90 630c160-103 197-146 283-238s120-127 231-184 144-81 208-141" fill="none" stroke="#f8c56d" stroke-width="7" stroke-linecap="round"/><g fill="#cfe2c9"><path d="M79 202h75v58H79zM192 87h72v48h-72zM463 84h86v55h-86zM627 314h93v62h-93zM158 556h82v51h-82zM558 508h67v54h-67zM358 497h47v39h-47zM670 100h54v48h-54z"/></g></svg><div class="driver-you"><span>🚕</span><small>أنت هنا</small></div><div class="heat-zone zone-a"></div><div class="heat-zone zone-b"></div><div class="map-zoom"><button type="button" aria-label="تكبير">+</button><button type="button" aria-label="تصغير">−</button></div></div></section>
+            <aside class="driver-side">
+              <section class="earnings-card card"><div class="earnings-label"><span>أرباح اليوم</span><span class="earnings-symbol">دج</span></div><strong>4,850 <small>دج</small></strong><div class="earnings-meta"><span>↑ 12% مقارنة بالأمس</span><span>5 رحلات</span></div><div class="earnings-progress"><span></span></div><small class="goal-label">باقي 3,150 دج لإكمال هدفك اليومي</small></section>
+              <section class="request-card card"><div class="request-title"><div><span class="section-kicker">طلب جديد</span><h2>رحلة قريبة منك</h2></div><span class="request-timer">00:18</span></div><div class="request-rider"><span class="rider-avatar">ع</span><span><strong>عماد ق.</strong><small><span class="stars">★</span> 4.9 · 26 رحلة</small></span><span class="ride-distance">على بعد 1.2 كم</span></div><div class="request-route"><div class="route-step"><span class="route-dot start"></span><span><small>الانطلاق</small><strong>ساحة الشهداء، باب الوادي</strong></span></div><div class="request-route-line"></div><div class="route-step"><span class="route-dot end"></span><span><small>الوجهة</small><strong>مطار هواري بومدين</strong></span></div></div><div class="request-details"><span>↗ 32 دقيقة تقريبًا</span><span>◈ نقدًا</span></div><div class="request-price"><span>أرباح الرحلة</span><strong>1,850 <small>دج</small></strong></div><div class="request-actions"><button class="accept-button" id="accept-ride" type="button">قبول الرحلة <span>←</span></button><button class="decline-button" id="decline-ride" type="button">تخطي</button></div></section>
+            </aside>
+          </div>
+          <div class="driver-stats"><div><span class="stat-icon">↗</span><span><small>إجمالي الرحلات</small><strong>128 <small>رحلة</small></strong></span></div><div><span class="stat-icon">★</span><span><small>تقييمك</small><strong>4.92 <small>/ 5</small></strong></span></div><div><span class="stat-icon">◷</span><span><small>وقت على الطريق</small><strong>5.4 <small>ساعة</small></strong></span></div></div>
+        </section>
+
+        <section class="view-panel admin-view" data-panel="admin" hidden>
+          <div class="page-heading admin-heading"><div><p class="eyebrow"><span class="sparkle">✳</span> مركز العمليات</p><h1>لوحة <span class="heading-dot">الإدارة.</span></h1><p class="heading-subtitle">نظرة مباشرة على حركة SOULA في الجزائر العاصمة.</p></div><button class="date-filter" type="button">◷ <span>اليوم، 23 ديسمبر 2026</span>⌄</button></div>
+          <div class="admin-stats"><article class="admin-stat card"><span class="admin-stat-icon green">↗</span><span class="admin-stat-label">إجمالي الرحلات</span><strong>1,284</strong><small class="trend up">↑ 8.2% <i>عن الأسبوع الماضي</i></small><div class="mini-chart green-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article><article class="admin-stat card"><span class="admin-stat-icon blue">♙</span><span class="admin-stat-label">السائقون النشطون</span><strong>86 <small>من 124</small></strong><small class="trend up">↑ 12 سائقًا <i>منذ الأسبوع الماضي</i></small><div class="active-bar"><span></span></div><small class="active-caption">69% من السائقين متصلون</small></article><article class="admin-stat card"><span class="admin-stat-icon amber">دج</span><span class="admin-stat-label">إيرادات اليوم</span><strong>248,500 <small>دج</small></strong><small class="trend up">↑ 5.4% <i>عن الأسبوع الماضي</i></small><div class="mini-chart amber-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article><article class="admin-stat card"><span class="admin-stat-icon violet">◷</span><span class="admin-stat-label">متوسط وقت الوصول</span><strong>4.2 <small>دقيقة</small></strong><small class="trend up">↓ 0.8 دقيقة <i>تحسن هذا الأسبوع</i></small><div class="mini-chart violet-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article></div>
+          <div class="admin-content-grid">
+            <section class="admin-table-card card"><div class="table-heading"><div><span class="section-kicker">آخر النشاطات</span><h2>الرحلات الأخيرة</h2></div><button class="text-button" type="button">عرض كل الرحلات <span>←</span></button></div><div class="table-scroll"><table><thead><tr><th>رقم الرحلة</th><th>الراكب</th><th>السائق</th><th>الوجهة</th><th>السعر</th><th>الحالة</th></tr></thead><tbody><tr><td class="ride-id">#SL-8421</td><td><span class="table-person"><i class="person-avatar mint">ع</i> عماد ق.</span></td><td>ياسين ب.</td><td>مطار هواري بومدين</td><td>1,850 دج</td><td><span class="status-badge complete">مكتملة</span></td></tr><tr><td class="ride-id">#SL-8420</td><td><span class="table-person"><i class="person-avatar lavender">ن</i> نور الهدى</span></td><td>مراد ش.</td><td>حيدرة</td><td>950 دج</td><td><span class="status-badge progress">جارية</span></td></tr><tr><td class="ride-id">#SL-8419</td><td><span class="table-person"><i class="person-avatar peach">ر</i> رياض م.</span></td><td>أمين د.</td><td>باب الزوار</td><td>1,200 دج</td><td><span class="status-badge complete">مكتملة</span></td></tr><tr><td class="ride-id">#SL-8418</td><td><span class="table-person"><i class="person-avatar sky">ل</i> ليلى ع.</span></td><td>سفيان ك.</td><td>القصبة</td><td>700 دج</td><td><span class="status-badge cancelled">ملغاة</span></td></tr><tr><td class="ride-id">#SL-8417</td><td><span class="table-person"><i class="person-avatar yellow">م</i> مريم ب.</span></td><td>خالد ر.</td><td>بولوغين</td><td>1,050 دج</td><td><span class="status-badge complete">مكتملة</span></td></tr></tbody></table></div></section>
+            <aside class="admin-side"><section class="pending-card card"><div class="table-heading"><div><span class="section-kicker">بانتظار المراجعة</span><h2>طلبات السائقين</h2></div><span class="count-badge">3</span></div><div class="pending-driver"><span class="driver-initial">ع</span><span><strong>عبد الرحمن س.</strong><small>طلب الانضمام · منذ 12 دقيقة</small></span><button class="review-button" type="button" data-review="عبد الرحمن">مراجعة</button></div><div class="pending-driver"><span class="driver-initial violet-bg">ف</span><span><strong>فارس م.</strong><small>طلب الانضمام · منذ 34 دقيقة</small></span><button class="review-button" type="button" data-review="فارس">مراجعة</button></div><div class="pending-driver"><span class="driver-initial gold-bg">ب</span><span><strong>بلال ق.</strong><small>طلب الانضمام · منذ ساعة</small></span><button class="review-button" type="button" data-review="بلال">مراجعة</button></div><button class="all-requests" type="button">كل الطلبات <span>←</span></button></section><section class="admin-note"><span>✦</span><div><strong>أداء رائع اليوم!</strong><p>معدل إكمال الرحلات وصل إلى <b>96%</b>. استمروا في العمل المميز.</p></div></section></aside>
+          </div>
+        </section>
+      </main>
+      <footer class="footer"><span>© 2026 SOULA TAXI</span><span>صُنع بكل اهتمام في الجزائر <b>♥</b></span><span class="footer-links">المساعدة <i>·</i> الشروط والأحكام</span></footer>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="ride-dialog" id="ride-dialog">
+      <button class="dialog-close" type="button" aria-label="إغلاق" data-close-dialog>×</button>
+      <div class="dialog-success-icon">✓</div><p class="section-kicker">تم تأكيد الطلب</p><h2>سيارتك في الطريق إليك!</h2><p class="dialog-message">نبحث عن أقرب سائق لك. سنُعلمك فور قبول الرحلة.</p><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
+    </dialog>
+    <script src="app.js" defer></script>
+  </body>
+</html>
