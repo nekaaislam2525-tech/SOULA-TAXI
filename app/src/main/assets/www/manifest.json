@@ -1,0 +1,19 @@
+{
+  "name": "SOULA TAXI",
+  "short_name": "SOULA",
+  "description": "تنقّل بسهولة وأمان في الجزائر.",
+  "lang": "ar-DZ",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f9f7",
+  "theme_color": "#0d443c",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
