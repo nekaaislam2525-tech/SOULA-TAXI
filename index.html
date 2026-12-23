@@ -167,6 +167,16 @@
         </div>
         <button class="primary-button auth-submit" type="submit">إنشاء الحساب</button>
       </form>
+      <form id="driver-application-form" class="auth-form driver-application" hidden>
+        <p class="driver-fields-title">تقديم طلب الانضمام كسائق</p>
+        <label>رقم رخصة السياقة<input name="license_number" required maxlength="60"></label>
+        <label>انتهاء صلاحية الرخصة<input name="license_expiry" type="date"></label>
+        <label>آخر 4 أرقام من بطاقة التعريف<input name="national_id_last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
+        <div class="auth-two-cols"><label>ماركة السيارة<input name="make" required maxlength="50"></label><label>طراز السيارة<input name="model" required maxlength="50"></label></div>
+        <div class="auth-two-cols"><label>اللون<input name="color" maxlength="30"></label><label>رقم التسجيل<input name="plate_number" required maxlength="30"></label></div>
+        <div class="auth-two-cols"><label>المقاعد<input name="seats" type="number" min="1" max="8" value="4"></label><label>سنة الصنع<input name="vehicle_year" type="number" min="1990" max="2035"></label></div>
+        <button class="primary-button auth-submit" type="submit">إرسال طلب السائق</button>
+      </form>
       <div class="auth-account-state" id="auth-account-state" hidden></div>
       <button class="auth-logout" id="logout-button" type="button" hidden>تسجيل الخروج</button>
       <p class="auth-privacy">لا تشارك كلمة المرور مع أي شخص.</p>
