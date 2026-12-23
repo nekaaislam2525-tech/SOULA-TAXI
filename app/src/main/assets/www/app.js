@@ -75,7 +75,7 @@ $("#login-form").addEventListener("submit",async e=>{
   if(error)throw error;
   if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
   await refreshAccount(data.session);
-  if(profile?.account_role!=="admin"){await ensureIdentityWidget();const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.data?.status!=="approved"){notify("أكمل التحقق من الهوية أولاً. لن تظهر وثيقتك للسائقين.");return;}}
+  if(profile?.account_role!=="admin" && profile){await ensureIdentityWidget();}
   auth.close();notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
  }catch(err){
   const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
