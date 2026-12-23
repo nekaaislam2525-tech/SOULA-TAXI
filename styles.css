@@ -283,3 +283,9 @@ h1, h2, h3, p { margin-top: 0; }
 .market-item{border:1px solid #e5eee7;border-radius:12px;padding:14px;display:grid;gap:6px}
 .market-item span{font-size:11px;color:#0c765b}.market-item p{margin:0;color:#73847a}
 @media(max-width:600px){.service-fields{grid-template-columns:1fr}#route-map{height:340px}}
+
+#soula-ad-slot{margin:12px auto 20px;max-width:1260px;padding:8px}
+#soula-admin-tools{margin-top:18px}
+#identity-queue{display:grid;gap:12px}
+#identity-self-form{display:grid;gap:8px;margin-top:10px}
+#identity-self-form input,#identity-self-form select{padding:10px;border:1px solid #dce6df;border-radius:8px}
