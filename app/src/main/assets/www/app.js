@@ -87,18 +87,60 @@ $(".locate-button").addEventListener("click",()=>{
  navigator.geolocation.getCurrentPosition(p=>{$("#pickup").value="موقعي الحالي";$("#pickup").dataset.lat=p.coords.latitude;$("#pickup").dataset.lng=p.coords.longitude;notify("تم تحديد موقع الانطلاق.")},e=>notify(e.code===1?"اسمح للتطبيق بالوصول إلى الموقع.":"تعذر تحديد الموقع. تحقق من GPS."),{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
 });
 $("#ride-form").addEventListener("submit",async e=>{
- e.preventDefault();if(!e.currentTarget.reportValidity())return;if(!user)return openAuth();
+ e.preventDefault();
+ if(!e.currentTarget.reportValidity())return;
+ if(!user)return openAuth();
  if(profile?.account_status!=="active")return notify("حسابك غير نشط. تواصل مع الإدارة.");
- const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;b.textContent="جارٍ إرسال الطلب…";
+ const b=e.currentTarget.querySelector('[type="submit"]');
+ b.disabled=true;
+ b.textContent="جارٍ إرسال الطلب…";
  try{
-  const pickup=await pickupCoords(),dest=await geocode($("#destination").value.trim());
-  const customerOffer=pricingMode==="negotiable"?Number($("#customer-offer").value):null;if(pricingMode==="negotiable"&&(!Number.isFinite(customerOffer)||customerOffer<50||customerOffer>100000))throw Error("أدخل سعراً صحيحاً بين 50 و100000 دج.");
-  const r=await supabase.from("ride_requests").insert({pickup_label:$("#pickup").value.trim(),pickup_lat:pickup.lat,pickup_lng:pickup.lng,destination_label:$("#destination").value.trim(),destination_lat:dest.lat,destination_lng:dest.lng,service_type:vehicle,pricing_mode:pricingMode,customer_offer_dzd:customerOffer,notes:"طريقة الدفع المفضلة: "+payNames[payment]}).select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
+  const pickup=await pickupCoords();
+  const dest=await geocode($("#destination").value.trim());
+  let customerOffer=null;
+  if(pricingMode==="negotiable"){
+   customerOffer=Number($("#customer-offer").value);
+   if(!Number.isFinite(customerOffer)||customerOffer<50||customerOffer>100000){
+    throw new Error("أدخل سعراً صحيحاً بين 50 و100000 دج.");
+   }
+  }
+  const payload={
+   pickup_label:$("#pickup").value.trim(),
+   pickup_lat:pickup.lat,
+   pickup_lng:pickup.lng,
+   destination_label:$("#destination").value.trim(),
+   destination_lat:dest.lat,
+   destination_lng:dest.lng,
+   service_type:vehicle,
+   pricing_mode:pricingMode,
+   customer_offer_dzd:customerOffer,
+   notes:"طريقة الدفع المفضلة: "+payNames[payment]
+  };
+  const r=await supabase.from("ride_requests").insert(payload)
+   .select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
   if(r.error)throw r.error;
-  $("#dialog-destination").textContent=$("#destination").value.trim();$("#dialog-fare").textContent=Number(r.data.estimated_fare_dzd).toLocaleString("ar-DZ")+" دج";$("#dialog-payment").textContent=payNames[payment];
-  activeRequestId=r.data.id;$(".dialog-message").textContent=pricingMode==="negotiable"?"تم نشر طلبك. انتظر عروض السائقين واختر السعر المناسب.":"تم تسجيل طلبك. نبحث عن سائق متاح قريب منك.";$("#offers-list").hidden=pricingMode!=="negotiable";$("#offers-list").innerHTML="";rideDialog.showModal();if(pricingMode==="negotiable")startOfferPolling();notify("تم إرسال طلب الرحلة.");
- }catch(err){if((err.message||"").includes("Taxi fare settings are not configured yet"))notify("الحجز غير متاح حتى تضبط الإدارة تسعيرة الرحلات.");else notify(err.message||"تعذر إرسال الطلب.");}
- finally{b.disabled=false;b.innerHTML='اطلب سيارة <span class="button-arrow">←</span>'}
+  $("#dialog-destination").textContent=$("#destination").value.trim();
+  $("#dialog-fare").textContent=Number(r.data.estimated_fare_dzd).toLocaleString("ar-DZ")+" دج";
+  $("#dialog-payment").textContent=payNames[payment];
+  activeRequestId=r.data.id;
+  $(".dialog-message").textContent=pricingMode==="negotiable"
+   ?"تم نشر طلبك. انتظر عروض السائقين واختر السعر المناسب."
+   :"تم تسجيل طلبك. نبحث عن سائق متاح قريب منك.";
+  $("#offers-list").hidden=pricingMode!=="negotiable";
+  $("#offers-list").innerHTML="";
+  rideDialog.showModal();
+  if(pricingMode==="negotiable")startOfferPolling();
+  notify("تم إرسال طلب الرحلة.");
+ }catch(err){
+  if((err.message||"").includes("Taxi fare settings are not configured yet")){
+   notify("الحجز غير متاح حتى تضبط الإدارة تسعيرة الرحلات.");
+  }else{
+   notify(err.message||"تعذر إرسال الطلب.");
+  }
+ }finally{
+  b.disabled=false;
+  b.innerHTML='اطلب سيارة <span class="button-arrow">←</span>';
+ }
 });
 $("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{rideDialog.close();stopOfferPolling()}));
 rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){rideDialog.close();stopOfferPolling()}});
