@@ -42,19 +42,42 @@ $$(".role-button").forEach(b=>b.addEventListener("click",()=>{
  panel(v);if(v==="driver")loadDriver();
 }));
 $("#login-form").addEventListener("submit",async e=>{
- e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;b.textContent="جارٍ الدخول…";
- const v=Object.fromEntries(new FormData(f));const r=await supabase.auth.signInWithPassword({email:v.email.trim(),password:v.password});
- b.disabled=false;b.textContent="دخول إلى حسابي";if(r.error)return notify("تعذر الدخول: "+r.error.message);
- await refreshAccount(r.data.session);auth.close();notify("مرحبًا بك في SOULA TAXI.");
+ e.preventDefault();
+ const f=e.currentTarget,b=f.querySelector('[type="submit"]'),original=b.textContent;
+ if(b.disabled)return;
+ b.disabled=true;b.textContent="جارٍ التحقق من الحساب…";
+ try{
+  const v=Object.fromEntries(new FormData(f));
+  if(!v.email?.trim()||!v.password)throw new Error("أدخل البريد الإلكتروني وكلمة المرور.");
+  const {data,error}=await supabase.auth.signInWithPassword({email:v.email.trim().toLowerCase(),password:v.password});
+  if(error)throw error;
+  if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
+  await refreshAccount(data.session);
+  auth.close();notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
+ }catch(err){
+  const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
+  notify(msg.includes("Invalid login credentials")?"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا كان الحساب جديدًا فأنشئه أولًا من «حساب جديد».":msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر الدخول: "+msg);
+ }finally{b.disabled=false;b.textContent=original;}
 });
 $("#signup-form").addEventListener("submit",async e=>{
- e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;const b=f.querySelector("button");b.disabled=true;b.textContent="جارٍ إنشاء الحساب…";
- const v=Object.fromEntries(new FormData(f));const r=await supabase.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar"}}});
- b.disabled=false;b.textContent="إنشاء الحساب";if(r.error)return notify("تعذر إنشاء الحساب: "+r.error.message);
- if(!r.data.session){notify("تم إنشاء الحساب. أكّد بريدك الإلكتروني ثم سجّل الدخول. إذا اخترت سائقًا، أعد تقديم الطلب بعد الدخول.");authMode("login");return}
- await refreshAccount(r.data.session);
- if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إرسال طلب السائق والمركبة للمراجعة.");}
- else notify("تم إنشاء حساب الراكب.");auth.close();
+ e.preventDefault();
+ const f=e.currentTarget;if(!f.reportValidity())return;
+ const b=f.querySelector('[type="submit"]'),original=b.textContent;
+ if(b.disabled)return;b.disabled=true;b.textContent="جارٍ إنشاء الحساب…";
+ try{
+  const v=Object.fromEntries(new FormData(f));
+  const {data,error}=await supabase.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar"}}});
+  if(error)throw error;
+  if(!data.user)throw new Error("لم يصل رد من خدمة إنشاء الحساب.");
+  if(!data.session){notify("تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع لتسجيل الدخول.");authMode("login");return;}
+  await refreshAccount(data.session);
+  if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إنشاء الحساب وإرسال طلب السائق للمراجعة.");}
+  else notify("تم إنشاء حساب الراكب بنجاح.");
+  auth.close();
+ }catch(err){
+  const msg=err?.message||"تعذر إنشاء الحساب.";
+  notify(msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر إنشاء الحساب: "+msg);
+ }finally{b.disabled=false;b.textContent=original;}
 });
 async function applyDriver(v){
  if(!v.license_number?.trim()||!v.make?.trim()||!v.model?.trim()||!v.plate_number?.trim())return "أكمل معلومات الرخصة والسيارة.";
