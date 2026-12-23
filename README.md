@@ -1,6 +1,6 @@
 # SOULA TAXI
 
-SOULA TAXI is an Arabic, right-to-left ride-hailing prototype for Algiers. The responsive progressive web app includes passenger booking, a driver trip workflow, and an operations dashboard.
+SOULA TAXI is an Arabic, right-to-left ride-hailing prototype for Algiers. The responsive Arabic RTL prototype includes passenger, driver, and operations screens. An Android WebView project and GitHub Actions APK build workflow are included.
 
 ## Run locally
 
@@ -12,12 +12,16 @@ python3 -m http.server 8000
 
 Open [http://localhost:8000](http://localhost:8000). On a phone, use the browser's **Add to Home Screen** option to install the PWA.
 
-## Prototype features
+## Current status — prototype only
 
-- Passenger booking form with pickup and destination, vehicle selection, estimated fares in DZD, and cash, BaridiMob, bank-card, and e-wallet payment choices.
-- Driver view with availability toggle, sample incoming request, accept/skip actions, and a sample trip completion flow.
-- Admin dashboard with sample ride and driver metrics, recent trips, and driver application review actions.
+- Passenger trip preview with pickup/destination fields, vehicle selection, illustrative DZD prices, and payment-method choices. GPS permission can populate the pickup field; no live dispatch occurs.
+- Driver screen with sample data and demonstration-only actions.
+- Admin screen with sample metrics and demonstration-only review actions.
 - Responsive Arabic RTL layout and offline app-shell caching.
+
+## Android APK build
+
+A push to `main` runs `.github/workflows/build-apk.yml` and uploads `SOULA-TAXI-debug-apk` as a GitHub Actions artifact. The APK is a debug build, not a Play Store release.
 
 ## Production work still required
 
