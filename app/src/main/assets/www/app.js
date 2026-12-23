@@ -79,8 +79,20 @@ $("#login-form").addEventListener("submit",async e=>{
   auth.close();notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
  }catch(err){
   const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
-  notify(msg.includes("Invalid login credentials")?"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا كان الحساب جديدًا فأنشئه أولًا من «حساب جديد».":msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر الدخول: "+msg);
+  notify(msg.includes("email_not_confirmed")||msg.includes("Email not confirmed")?"حسابك موجود، لكن البريد الإلكتروني لم يُؤكَّد بعد. اضغط «إعادة إرسال رسالة تأكيد البريد» ثم افتح أحدث رسالة مرة واحدة.":msg.includes("Invalid login credentials")?"البريد الإلكتروني أو كلمة المرور غير صحيحة.":msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر الدخول: "+msg);
  }finally{b.disabled=false;b.textContent=original;}
+});
+$("#resend-confirmation").addEventListener("click",async()=>{
+ const email=$("#login-form").elements.email.value.trim().toLowerCase();
+ if(!email)return notify("اكتب بريدك الإلكتروني في خانة تسجيل الدخول أولاً.");
+ const b=$("#resend-confirmation");if(b.disabled)return;
+ b.disabled=true;const old=b.textContent;b.textContent="جارٍ إرسال الرسالة…";
+ try{
+  const {error}=await supabase.auth.resend({type:"signup",email});
+  if(error)throw error;
+  notify("تم طلب رسالة تأكيد جديدة. افتح أحدث رسالة في بريدك واضغط الرابط مرة واحدة فقط.");
+ }catch(err){notify("تعذر إرسال رسالة التأكيد: "+(err?.message||"حاول لاحقًا."));}
+ finally{b.disabled=false;b.textContent=old;}
 });
 $("#signup-form").addEventListener("submit",async e=>{
  e.preventDefault();
