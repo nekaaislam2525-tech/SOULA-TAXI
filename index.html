@@ -28,7 +28,7 @@
           <button class="role-button" type="button" data-view="admin">الإدارة</button>
         </nav>
 
-        <button class="profile-button" type="button" aria-label="الملف الشخصي">
+        <button class="profile-button" id="profile-button" type="button" aria-label="الملف الشخصي">
           <span class="avatar">س</span><span class="profile-name">سارة بن صالح</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
         </button>
       </header>
@@ -140,11 +140,42 @@
       <footer class="footer"><span>© 2026 SOULA TAXI</span><span>صُنع بكل اهتمام في الجزائر <b>♥</b></span><span class="footer-links">المساعدة <i>·</i> الشروط والأحكام</span></footer>
     </div>
 
+    <dialog class="auth-dialog" id="auth-dialog">
+      <button class="dialog-close" type="button" aria-label="إغلاق" data-close-auth>×</button>
+      <div class="auth-heading"><span class="section-kicker">حساب SOULA TAXI</span><h2 id="auth-title">مرحبًا بك</h2><p>سجّل الدخول أو أنشئ حسابًا جديدًا.</p></div>
+      <div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">تسجيل الدخول</button><button type="button" class="auth-tab" data-auth-mode="signup">حساب جديد</button></div>
+      <form id="login-form" class="auth-form">
+        <label>البريد الإلكتروني<input name="email" type="email" autocomplete="email" required></label>
+        <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="primary-button auth-submit" type="submit">دخول إلى حسابي</button>
+      </form>
+      <form id="signup-form" class="auth-form" hidden>
+        <label>الاسم الكامل<input name="full_name" autocomplete="name" required maxlength="100"></label>
+        <label>رقم الهاتف<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
+        <label>البريد الإلكتروني<input name="email" type="email" autocomplete="email" required></label>
+        <label>كلمة المرور<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>نوع الحساب<select name="account_type"><option value="customer">راكب</option><option value="driver">سائق — طلب انضمام</option></select></label>
+        <div class="driver-signup-fields" id="driver-signup-fields" hidden>
+          <p class="driver-fields-title">بيانات السائق والمركبة</p>
+          <label>رقم رخصة السياقة<input name="license_number" required maxlength="60"></label>
+          <label>انتهاء صلاحية الرخصة<input name="license_expiry" type="date"></label>
+          <label>آخر 4 أرقام من بطاقة التعريف<input name="national_id_last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
+          <div class="auth-two-cols"><label>ماركة السيارة<input name="make" required maxlength="50"></label><label>طراز السيارة<input name="model" required maxlength="50"></label></div>
+          <div class="auth-two-cols"><label>اللون<input name="color" maxlength="30"></label><label>رقم التسجيل<input name="plate_number" required maxlength="30"></label></div>
+          <div class="auth-two-cols"><label>المقاعد<input name="seats" type="number" min="1" max="8" value="4"></label><label>سنة الصنع<input name="vehicle_year" type="number" min="1990" max="2035"></label></div>
+          <small>لن تستقبل الرحلات حتى توافق الإدارة على السائق والمركبة.</small>
+        </div>
+        <button class="primary-button auth-submit" type="submit">إنشاء الحساب</button>
+      </form>
+      <div class="auth-account-state" id="auth-account-state" hidden></div>
+      <button class="auth-logout" id="logout-button" type="button" hidden>تسجيل الخروج</button>
+      <p class="auth-privacy">لا تشارك كلمة المرور مع أي شخص.</p>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog class="ride-dialog" id="ride-dialog">
       <button class="dialog-close" type="button" aria-label="إغلاق" data-close-dialog>×</button>
       <div class="dialog-success-icon">✓</div><p class="section-kicker">معاينة طلب تجريبي</p><h2>تفاصيل مشوارك جاهزة</h2><p class="dialog-message">هذه نسخة تجريبية؛ لم يُرسل طلب إلى سائق بعد. سنفعّل الحجز الحقيقي بعد ربط تسجيل الدخول والتسعيرة وخدمة توزيع الرحلات.</p><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
     </dialog>
-    <script src="app.js" defer></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
