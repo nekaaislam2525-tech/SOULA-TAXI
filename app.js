@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const supabase=createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="fixed",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
@@ -145,6 +145,7 @@ async function geocode(label){
 async function pickupCoords(){const x=$("#pickup");if(x.dataset.lat&&x.dataset.lng)return{lat:Number(x.dataset.lat),lng:Number(x.dataset.lng)};return geocode(x.value.trim())}
 async function destinationCoords(){const x=$("#destination");if(x.dataset.lat&&x.dataset.lng)return{lat:Number(x.dataset.lat),lng:Number(x.dataset.lng)};return geocode(x.value.trim())}
 $("#pickup").addEventListener("input",e=>{delete e.target.dataset.lat;delete e.target.dataset.lng});
+$("#destination").addEventListener("input",e=>{delete e.target.dataset.lat;delete e.target.dataset.lng});
 $(".locate-button").addEventListener("click",()=>{
  if(!navigator.geolocation)return notify("GPS غير مدعوم في جهازك.");notify("جارٍ تحديد موقعك…");
  navigator.geolocation.getCurrentPosition(p=>{$("#pickup").value="موقعي الحالي";$("#pickup").dataset.lat=p.coords.latitude;$("#pickup").dataset.lng=p.coords.longitude;notify("تم تحديد موقع الانطلاق.")},e=>notify(e.code===1?"اسمح للتطبيق بالوصول إلى الموقع.":"تعذر تحديد الموقع. تحقق من GPS."),{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
@@ -186,7 +187,7 @@ $("#ride-form").addEventListener("submit",async e=>{
    .select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
   if(r.error)throw r.error;
   $("#dialog-destination").textContent=$("#destination").value.trim();
-  $("#dialog-fare").textContent=Number(r.data.estimated_fare_dzd).toLocaleString("ar-DZ")+" دج";
+  $("#dialog-fare").textContent=Number(customerOffer??r.data.estimated_fare_dzd??0).toLocaleString("ar-DZ")+" دج";
   $("#dialog-payment").textContent=payNames[payment];
   activeRequestId=r.data.id;
   $(".dialog-message").textContent=pricingMode==="negotiable"
