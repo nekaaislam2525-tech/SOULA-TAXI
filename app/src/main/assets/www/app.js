@@ -372,9 +372,9 @@ function pendingDriver(status){const text={pending:"طلبك قيد مراجعة
 async function loadDriver(){
  if(!user||profile?.account_role!=="driver")return;
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;
- if(!driver||driver.verification_status!=="approved"){pendingDriver(driver?.verification_status||"pending");return}
+ if(!driver||driver.verification_status!=="approved"){stopTracking();pendingDriver(driver?.verification_status||"pending");return}
  await loadDriverStats();
- $("#online-toggle").disabled=false;$("#online-toggle").setAttribute("aria-pressed",String(driver.is_online));$("#online-toggle").classList.toggle("off",!driver.is_online);$("#online-toggle").querySelector("span:nth-child(2)").textContent=driver.is_online?"متصل لاستقبال الطلبات":"غير متصل";
+ $("#online-toggle").disabled=false;$("#online-toggle").setAttribute("aria-pressed",String(driver.is_online));$("#online-toggle").classList.toggle("off",!driver.is_online);$("#online-toggle").querySelector("span:nth-child(2)").textContent=driver.is_online?"متصل لاستقبال الطلبات":"غير متصل";if(driver.is_online)startTracking();else stopTracking();
  const vehicleInfo=await supabase.from("vehicles").select("service_category,truck_size,payload_capacity_kg").eq("driver_id",user.id).maybeSingle();
  if(vehicleInfo.data?.service_category==="truck"){await loadTruckDriverRequests();if(poll)clearInterval(poll);poll=setInterval(()=>{if(driver?.is_online)loadTruckDriverRequests()},12000);return;}
  await loadActiveRide();if(!activeRide&&driver.is_online)await loadRequests();
