@@ -429,3 +429,13 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .history-status.is-done{background:#e7f5ed;color:#27734c}
 .history-status.is-closed{background:#f3eeee;color:#916b6b}
 @media(max-width:680px){.history-card{padding:16px}.history-meta{align-items:flex-start}.history-route{font-size:11px}}
+
+
+/* Live driver tracking for the active customer ride */
+.live-ride-card{margin-top:20px;padding:20px 22px;border:1px solid #dcebe1}
+.live-track-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:30px;background:#e9f6ed;color:#26754b;font-size:11px;font-weight:800}
+.live-track-pill i{width:7px;height:7px;border-radius:50%;background:#29a866;box-shadow:0 0 0 4px #d5efdf}
+.live-ride-status{margin:12px 0;padding:11px 13px;border-radius:12px;background:#f2f8f3;color:#275b43;font-size:13px;font-weight:700}
+.customer-live-map{height:300px;min-height:240px;border-radius:16px;overflow:hidden;background:#e8eee9;z-index:0}
+.live-ride-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:#74857b;font-size:11px}
+@media(max-width:680px){.live-ride-card{padding:15px}.customer-live-map{height:260px}}
