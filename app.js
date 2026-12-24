@@ -27,6 +27,7 @@ async function refreshAccount(session){
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
+ if(profile.account_status!=="active"){notify(profile.account_status==="pending"?"حسابك بانتظار موافقة الإدارة.":"تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
  if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
@@ -458,9 +459,11 @@ async function loadAdBanner(){
  if(a.target_url){const link=document.createElement("a");link.href=a.target_url;link.target="_blank";link.rel="noopener";link.append(media);slot.append(link);}else slot.append(media);
 }
 async function loadMarketReview(){
- const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id").eq("status","pending").order("created_at").limit(20);
- if(r.error){host.textContent=r.error.message;return;}host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row"><span>'+esc(a.title)+' · '+(a.ad_type==="sell"?"بيع":"شراء")+'</span><button class="offer-accept" data-market-approve="'+a.id+'">نشر</button></div>').join("")||"لا توجد إعلانات للمراجعة.";
- host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);loadMarketReview();});
+ const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id,image_path").eq("status","pending").order("created_at").limit(20);
+ if(r.error){host.textContent=r.error.message;return;}
+ host.innerHTML=(r.data||[]).map(a=>'<article class="offer-row">'+(a.image_path?'<img class="admin-thumb" src="'+esc(a.image_path)+'" alt="صورة الإعلان">':'')+'<span>'+esc(a.title)+' · '+(a.ad_type==="sell"?"بيع":"شراء")+'</span><button class="offer-accept" data-market-approve="'+a.id+'">نشر</button> <button class="decline-button" data-market-reject="'+a.id+'">رفض</button></article>').join("")||"لا توجد إعلانات للمراجعة.";
+ host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);notify("تم نشر الإعلان.");loadMarketReview();});
+ host.querySelectorAll("[data-market-reject]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"rejected"}).eq("id",b.dataset.marketReject);if(u.error)return notify(u.error.message);notify("تم رفض الإعلان.");loadMarketReview();});
 }
 async function loadDriverApprovalQueue(){
  const host=$("#driver-approval-queue");if(!host)return;
@@ -482,6 +485,7 @@ async function loadDriverApprovalQueue(){
  }
 }
 async function reviewDriverApplication(id,status){
+ if(status==="approved"){const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
  const d=await supabase.from("driver_profiles").update({verification_status:status,is_online:false,is_available:false}).eq("user_id",id);
  if(d.error)return notify("تعذر تحديث السائق: "+d.error.message);
  const v=await supabase.from("vehicles").update({verification_status:status}).eq("driver_id",id);
