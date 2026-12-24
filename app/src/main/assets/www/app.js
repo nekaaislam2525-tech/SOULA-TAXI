@@ -348,14 +348,27 @@ async function loadCustomerHistory(){
  if(r.error){host.innerHTML='<p class="history-empty">تعذر تحميل الرحلات الآن. اضغط تحديث للمحاولة مجدداً.</p>';return;}
  const rows=r.data||[];
  if(!rows.length){host.innerHTML='<p class="history-empty">لا توجد رحلات بعد. عندما تطلب أول رحلة ستظهر هنا.</p>';return;}
+ const rideIds=rows.map(x=>(Array.isArray(x.rides)?x.rides[0]:x.rides)?.id).filter(Boolean);
+ const ratings=rideIds.length?await supabase.from("ride_ratings").select("ride_id,score").eq("customer_id",user.id).in("ride_id",rideIds):{data:[],error:null};
+ const rated=new Set((ratings.data||[]).map(x=>x.ride_id));
  const labels={requested:"تم استلام الطلب",searching:"نبحث عن سائق",matched:"تم العثور على سائق",accepted:"تم قبول الرحلة",driver_arriving:"السائق في الطريق إليك",in_progress:"الرحلة جارية",completed:"مكتملة",cancelled:"ملغاة",expired:"انتهت المهلة"};
  host.innerHTML=rows.map(x=>{
   const ride=Array.isArray(x.rides)?x.rides[0]:x.rides;
   const status=ride?.status||x.status||"requested";
   const fare=ride?.final_fare_dzd??x.customer_offer_dzd??x.estimated_fare_dzd;
   const date=new Date(x.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
-  return '<article class="history-row"><div class="history-route"><strong>'+esc(x.pickup_label)+'</strong><span>←</span><strong>'+esc(x.destination_label)+'</strong></div><div class="history-meta"><span class="history-status '+(status==="completed"?"is-done":status==="cancelled"||status==="expired"?"is-closed":"")+'">'+(labels[status]||"قيد المتابعة")+'</span><span>'+date+'</span><strong>'+(fare!==null&&fare!==undefined?Number(fare).toLocaleString("ar-DZ")+" دج":"السعر قيد التحديد")+'</strong></div></article>';
+  const rating=ride?.status==="completed"&&ride?.driver_id&&!rated.has(ride.id)?'<div class="ride-rating-form"><label>قيّم السائق <select data-rating-score="'+ride.id+'"><option value="5">5 — ممتاز</option><option value="4">4 — جيد جداً</option><option value="3">3 — جيد</option><option value="2">2 — مقبول</option><option value="1">1 — ضعيف</option></select></label><input data-rating-comment="'+ride.id+'" maxlength="300" placeholder="تعليق اختياري"><button type="button" data-submit-rating="'+ride.id+'">إرسال التقييم</button></div>':ride?.status==="completed"&&rated.has(ride.id)?'<small class="rating-done">شكراً! تم تسجيل تقييمك ('+Number((ratings.data||[]).find(z=>z.ride_id===ride.id)?.score||0)+'/5)</small>':"";
+  return '<article class="history-row"><div class="history-route"><strong>'+esc(x.pickup_label)+'</strong><span>←</span><strong>'+esc(x.destination_label)+'</strong></div><div class="history-meta"><span class="history-status '+(status==="completed"?"is-done":status==="cancelled"||status==="expired"?"is-closed":"")+'">'+(labels[status]||"قيد المتابعة")+'</span><span>'+date+'</span><strong>'+(fare!==null&&fare!==undefined?Number(fare).toLocaleString("ar-DZ")+" دج":"السعر قيد التحديد")+'</strong></div>'+rating+'</article>';
  }).join("");
+ host.querySelectorAll("[data-submit-rating]").forEach(button=>button.addEventListener("click",async()=>{
+  const rideId=button.dataset.submitRating,rideRow=rows.map(x=>Array.isArray(x.rides)?x.rides[0]:x.rides).find(x=>x?.id===rideId);
+  if(!rideRow?.driver_id)return notify("تعذر تحديد السائق لهذه الرحلة.");
+  const score=Number(host.querySelector('[data-rating-score="'+rideId+'"]').value),comment=host.querySelector('[data-rating-comment="'+rideId+'"]').value.trim();
+  button.disabled=true;
+  const saved=await supabase.from("ride_ratings").insert({ride_id:rideId,customer_id:user.id,driver_id:rideRow.driver_id,score,comment:comment||null});
+  if(saved.error){button.disabled=false;return notify("تعذر حفظ التقييم: "+saved.error.message);}
+  notify("شكراً لك، تم إرسال تقييمك للسائق.");await loadCustomerHistory();
+ }));
 }
 $("#refresh-history")?.addEventListener("click",loadCustomerHistory);
 
