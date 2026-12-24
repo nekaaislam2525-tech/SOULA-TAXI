@@ -47,7 +47,7 @@ $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 $("[data-close-auth]")(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 auth.addEventListener("click",e=>{if(e.target===auth&&user)auth.close()});
-$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
+$$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
 const driverSignupFields=$("#driver-signup-fields");
 function syncDriverSignupFields(){
@@ -161,10 +161,10 @@ async function applyDriver(v){
 $("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
 $("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").innerHTML=({standard:800,comfort:1200,family:1500}[vehicle]).toLocaleString("ar-DZ")+" <small>دج</small>"}));
-$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
-$(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
+$$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
+$$(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
  pricingMode=b.dataset.pricingMode;
- $(".pricing-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});
+ $$(".pricing-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});
  $("#offer-input").hidden=pricingMode!=="negotiable";
  $("#customer-offer").required=pricingMode==="negotiable";
 }));
@@ -241,7 +241,7 @@ $("#ride-form").addEventListener("submit",async e=>{
   b.innerHTML='اطلب سيارة <span class="button-arrow">←</span>';
  }
 });
-$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{rideDialog.close();stopOfferPolling()}));
+$$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{rideDialog.close();stopOfferPolling()}));
 rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){rideDialog.close();stopOfferPolling()}});
 
 function stopOfferPolling(){if(offerPoll)clearInterval(offerPoll);offerPoll=null}
