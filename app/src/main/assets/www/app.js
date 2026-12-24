@@ -483,6 +483,7 @@ async function loadDriverApprovalQueue(){
  }
 }
 async function reviewDriverApplication(id,status){
+ if(status==="approved"){const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
  const d=await supabase.from("driver_profiles").update({verification_status:status,is_online:false,is_available:false}).eq("user_id",id);
  if(d.error)return notify("تعذر تحديث السائق: "+d.error.message);
  const v=await supabase.from("vehicles").update({verification_status:status}).eq("driver_id",id);
