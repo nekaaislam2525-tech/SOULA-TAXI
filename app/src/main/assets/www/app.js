@@ -15,7 +15,7 @@ function updateAccountUI(){
  $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;$("#backup-export").hidden=!user;
  $("#login-form").hidden=!!user;$("#signup-form").hidden=!!user;$(".auth-tabs").hidden=!!user;
  $("#driver-application-form").hidden=!user||profile?.account_role==="driver"||!!driver;
- if(user)$("#auth-account-state").textContent=profile?.account_status==="pending"?"حسابك بانتظار موافقة الإدارة. يمكنك متابعة حالة وثيقتك من هنا.":profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب راكب. الحجز متاح بعد ضبط أسعار الرحلات.";
+ if(user)$("#auth-account-state").textContent=profile?.account_status==="pending"?"حسابك بانتظار التحقق من البريد أو استكمال البيانات.":profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب الراكب مفعل. يلزم اعتماد وثيقة الهوية قبل أول رحلة.";
  const admin=$('.role-button[data-view="admin"]'), drv=$('.role-button[data-view="driver"]');
  admin.hidden=profile?.account_role!=="admin";drv.hidden=profile?.account_role!=="driver"&&!driver;
 }
@@ -23,6 +23,8 @@ async function refreshAccount(session){
  user=session?.user||null;
  $(".app-shell").hidden=!user;
  if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(liveRidePoll)clearInterval(liveRidePoll);liveRidePoll=null;if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
+ const activation=await supabase.rpc("activate_soula_customer_account");
+ if(activation.error)console.warn("Customer auto activation:",activation.error.message);
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
@@ -102,14 +104,14 @@ $("#signup-form").addEventListener("submit",async e=>{
  if(b.disabled)return;b.disabled=true;b.textContent="جارٍ إنشاء الحساب…";
  try{
   const v=Object.fromEntries(new FormData(f));
-  const {data,error}=await supabase.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar"}}});
+  const {data,error}=await supabase.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar",account_type:v.account_type||"customer"}}});
   if(error)throw error;
   if(!data.user)throw new Error("لم يصل رد من خدمة إنشاء الحساب.");
   if(!data.session){notify("تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع لتسجيل الدخول.");authMode("login");return;}
   await refreshAccount(data.session);
   const identityError=await uploadIdentityDocument(v.identity_document,v.document_type||"national_id");if(identityError)throw new Error(identityError);
   if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إنشاء الحساب وإرسال طلب السائق للمراجعة.");}
-  else notify("تم إنشاء حساب الراكب بنجاح.");
+  else notify("تم إنشاء حساب الراكب. تم تفعيل الحساب آلياً بعد تأكيد البريد والتحقق من البيانات، وتبقى وثيقة الهوية مطلوبة قبل أول رحلة.");
   auth.close();
  }catch(err){
   const msg=err?.message||"تعذر إنشاء الحساب.";
