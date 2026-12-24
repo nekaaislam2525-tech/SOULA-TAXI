@@ -119,7 +119,7 @@ async function uploadIdentityDocument(file,documentType){
  try{
   if(!user)return "يجب تسجيل الدخول أولاً.";
   if(!(file instanceof File)||!file.size)return "اختر صورة بطاقة التعريف أو رخصة السياقة أولاً.";
-  if(file.size>8*1024*1024)return "حجم الصورة كبير. اختر صورة لا تتجاوز 8 ميغابايت.";
+  if(file.size>5*1024*1024)return "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
   if(!["national_id","driver_license"].includes(documentType))return "نوع الوثيقة غير صحيح.";
   const fileName=(file.name||"").toLowerCase();
   const extFromName=fileName.includes(".")?fileName.split(".").pop():"";
