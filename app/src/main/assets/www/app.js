@@ -30,7 +30,7 @@ async function refreshAccount(session){
  if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
- if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
+ if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory()}
 }
 
 const appUpdateButton=$("#app-update-button");
@@ -292,11 +292,45 @@ async function loadCustomerOffers(){
  }));
 }
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+async function loadCustomerHistory(){
+ const host=$("#customer-ride-history");if(!host)return;
+ if(!user){host.innerHTML='<p class="history-empty">سجّل الدخول لعرض رحلاتك.</p>';return;}
+ host.innerHTML='<p class="history-empty">جارٍ تحميل الرحلات…</p>';
+ const r=await supabase.from("ride_requests")
+  .select("id,pickup_label,destination_label,status,created_at,estimated_fare_dzd,customer_offer_dzd,rides(id,status,final_fare_dzd,completed_at)")
+  .eq("customer_id",user.id).order("created_at",{ascending:false}).limit(12);
+ if(r.error){host.innerHTML='<p class="history-empty">تعذر تحميل الرحلات الآن. اضغط تحديث للمحاولة مجدداً.</p>';return;}
+ const rows=r.data||[];
+ if(!rows.length){host.innerHTML='<p class="history-empty">لا توجد رحلات بعد. عندما تطلب أول رحلة ستظهر هنا.</p>';return;}
+ const labels={requested:"تم استلام الطلب",searching:"نبحث عن سائق",matched:"تم العثور على سائق",accepted:"تم قبول الرحلة",driver_arriving:"السائق في الطريق إليك",in_progress:"الرحلة جارية",completed:"مكتملة",cancelled:"ملغاة",expired:"انتهت المهلة"};
+ host.innerHTML=rows.map(x=>{
+  const ride=Array.isArray(x.rides)?x.rides[0]:x.rides;
+  const status=ride?.status||x.status||"requested";
+  const fare=ride?.final_fare_dzd??x.customer_offer_dzd??x.estimated_fare_dzd;
+  const date=new Date(x.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
+  return '<article class="history-row"><div class="history-route"><strong>'+esc(x.pickup_label)+'</strong><span>←</span><strong>'+esc(x.destination_label)+'</strong></div><div class="history-meta"><span class="history-status '+(status==="completed"?"is-done":status==="cancelled"||status==="expired"?"is-closed":"")+'">'+(labels[status]||"قيد المتابعة")+'</span><span>'+date+'</span><strong>'+(fare!==null&&fare!==undefined?Number(fare).toLocaleString("ar-DZ")+" دج":"السعر قيد التحديد")+'</strong></div></article>';
+ }).join("");
+}
+$("#refresh-history")?.addEventListener("click",loadCustomerHistory);
+
+async function loadDriverStats(){
+ const host=$(".earnings-card");if(!host||!user)return;
+ const r=await supabase.from("rides").select("final_fare_dzd,completed_at")
+  .eq("driver_id",user.id).eq("status","completed").order("completed_at",{ascending:false}).limit(500);
+ if(r.error){host.innerHTML='<div class="earnings-label"><span>ملخص نشاطك</span></div><p>تعذر تحميل الإحصائيات حالياً.</p>';return;}
+ const rows=r.data||[],start=new Date();start.setHours(0,0,0,0);
+ const today=rows.filter(x=>x.completed_at&&new Date(x.completed_at)>=start);
+ const sum=list=>list.reduce((n,x)=>n+Number(x.final_fare_dzd||0),0);
+ host.innerHTML='<div class="earnings-label"><span>أرباح الرحلات المكتملة اليوم</span><span class="earnings-symbol">دج</span></div><strong>'+sum(today).toLocaleString("ar-DZ")+' <small>دج</small></strong><div class="earnings-meta"><span>'+today.length+' رحلات اليوم</span><span>'+rows.length+' إجمالي الرحلات المكتملة</span></div><div class="earnings-progress"><span style="width:'+Math.min(100,rows.length?100:0)+'%"></span></div><small class="goal-label">التقييم الحالي: '+Number(driver?.rating||0).toFixed(2)+' / 5</small>';
+}
+
 function pendingDriver(status){const text={pending:"طلبك قيد مراجعة الإدارة",rejected:"تم رفض الطلب. تواصل مع الإدارة.",blocked:"تم إيقاف حساب السائق."};$(".request-card").innerHTML='<div class="ride-complete"><div class="dialog-success-icon">…</div><span class="section-kicker">حالة حساب السائق</span><h2>'+ (text[status]||text.pending)+'</h2><p class="heading-subtitle">لن تستقبل الرحلات حتى اعتماد السائق والمركبة.</p></div>';$("#online-toggle").disabled=true;$("#online-toggle").setAttribute("aria-pressed","false");$("#online-toggle").querySelector("span:nth-child(2)").textContent="بانتظار الاعتماد"}
 async function loadDriver(){
  if(!user||profile?.account_role!=="driver")return;
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;
  if(!driver||driver.verification_status!=="approved"){pendingDriver(driver?.verification_status||"pending");return}
+ await loadDriverStats();
  $("#online-toggle").disabled=false;$("#online-toggle").setAttribute("aria-pressed",String(driver.is_online));$("#online-toggle").classList.toggle("off",!driver.is_online);$("#online-toggle").querySelector("span:nth-child(2)").textContent=driver.is_online?"متصل لاستقبال الطلبات":"غير متصل";
  const vehicleInfo=await supabase.from("vehicles").select("service_category,truck_size,payload_capacity_kg").eq("driver_id",user.id).maybeSingle();
  if(vehicleInfo.data?.service_category==="truck"){await loadTruckDriverRequests();if(poll)clearInterval(poll);poll=setInterval(()=>{if(driver?.is_online)loadTruckDriverRequests()},12000);return;}
