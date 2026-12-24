@@ -373,6 +373,7 @@ async function loadDriver(){
  if(!user||profile?.account_role!=="driver")return;
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;
  if(!driver||driver.verification_status!=="approved"){stopTracking();pendingDriver(driver?.verification_status||"pending");return}
+ ensureDriverSubscriptionPanel();await loadDriverSubscription();
  await loadDriverStats();
  $("#online-toggle").disabled=false;$("#online-toggle").setAttribute("aria-pressed",String(driver.is_online));$("#online-toggle").classList.toggle("off",!driver.is_online);$("#online-toggle").querySelector("span:nth-child(2)").textContent=driver.is_online?"متصل لاستقبال الطلبات":"غير متصل";if(driver.is_online)startTracking();else stopTracking();
  const vehicleInfo=await supabase.from("vehicles").select("service_category,truck_size,payload_capacity_kg").eq("driver_id",user.id).maybeSingle();
@@ -490,8 +491,85 @@ function ensureAdminPanels(){
  admin.append(approval);$("#refresh-driver-approvals").onclick=()=>{loadDriverApprovalQueue();loadAccountApprovalQueue();};
  $("#refresh-identities").onclick=loadIdentityQueue;
  $("#admin-ad-form").onsubmit=publishAdminAd;
+ const subs=document.createElement("section");subs.id="soula-subscription-admin";subs.className="card admin-table-card";
+ subs.innerHTML='<h2>خطط اشتراك السائقين</h2><p class="heading-subtitle">حدد السعر بالدينار الجزائري لكل مدة، ثم احفظ.</p><div id="subscription-plan-editor">جارٍ التحميل…</div><hr><h2>طلبات تسديد الاشتراك</h2><button class="text-button" id="refresh-subscription-payments">تحديث</button><div id="subscription-payment-queue">جارٍ التحميل…</div>';
+ admin.append(subs);$("#refresh-subscription-payments").onclick=loadSubscriptionAdmin;
 }
-async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue()]);}
+async function loadSubscriptionAdmin(){
+ const editor=$("#subscription-plan-editor"),queue=$("#subscription-payment-queue");if(!editor||!queue)return;
+ const [plans,payments]=await Promise.all([
+  supabase.from("driver_subscription_plans").select("code,label,duration_months,price_dzd,is_active").order("duration_months",{ascending:true,nullsFirst:false}),
+  supabase.from("driver_subscription_payment_requests").select("id,driver_id,plan_code,amount_dzd,payment_method,transaction_reference,status,submitted_at").eq("status","pending").order("submitted_at").limit(40)
+ ]);
+ if(plans.error){editor.textContent="تعذر تحميل الخطط: "+plans.error.message;return;}
+ editor.innerHTML="";
+ for(const p of plans.data||[]){
+  const row=document.createElement("div");row.className="subscription-plan-admin";
+  row.innerHTML='<strong>'+esc(p.label)+'</strong><label>السعر (دج)<input type="number" min="0" step="50" value="'+Number(p.price_dzd)+'" data-plan-price="'+p.code+'"></label><label><input type="checkbox" data-plan-active="'+p.code+'" '+(p.is_active?"checked":"")+'> متاح</label><button class="offer-accept" data-save-plan="'+p.code+'">حفظ</button>';editor.append(row);
+ }
+ editor.querySelectorAll("[data-save-plan]").forEach(b=>b.onclick=async()=>{
+  const code=b.dataset.savePlan,price=Number(editor.querySelector('[data-plan-price="'+code+'"]').value),active=editor.querySelector('[data-plan-active="'+code+'"]').checked;
+  if(!Number.isFinite(price)||price<0)return notify("أدخل سعراً صحيحاً.");
+  b.disabled=true;const u=await supabase.from("driver_subscription_plans").update({price_dzd:price,is_active:active,updated_at:new Date().toISOString(),updated_by:user.id}).eq("code",code);
+  b.disabled=false;if(u.error)return notify("تعذر حفظ الخطة: "+u.error.message);notify("تم حفظ سعر الخطة.");loadSubscriptionAdmin();
+ });
+ if(payments.error){queue.textContent="تعذر تحميل طلبات التسديد: "+payments.error.message;return;}
+ queue.innerHTML="";
+ if(!payments.data?.length){queue.textContent="لا توجد طلبات تسديد معلقة.";return;}
+ const ids=[...new Set(payments.data.map(p=>p.driver_id))],profiles=await supabase.from("profiles").select("id,full_name,phone").in("id",ids);
+ for(const p of payments.data){
+  const person=(profiles.data||[]).find(x=>x.id===p.driver_id)||{},row=document.createElement("article");row.className="offer-row";
+  const info=document.createElement("div");info.innerHTML='<strong>'+esc(person.full_name||"سائق")+' · '+Number(p.amount_dzd).toLocaleString("ar-DZ")+' دج</strong><small>'+esc(p.plan_code)+' · '+esc(p.payment_method)+' · '+esc(p.transaction_reference)+'</small>';row.append(info);
+  for(const [label,approved] of [["تأكيد التسديد",true],["رفض",false]]){
+   const b=document.createElement("button");b.className=approved?"offer-accept":"decline-button";b.textContent=label;b.onclick=()=>reviewSubscriptionPayment(p,approved);row.append(b);
+  }queue.append(row);
+ }
+}
+async function reviewSubscriptionPayment(p,approved){
+ if(approved){
+  const plan=await supabase.from("driver_subscription_plans").select("duration_months").eq("code",p.plan_code).single();
+  if(plan.error)return notify(plan.error.message);
+  const start=new Date(),expiry=plan.data.duration_months?new Date(start):null;
+  if(expiry)expiry.setMonth(expiry.getMonth()+Number(plan.data.duration_months));
+  const sub=await supabase.from("driver_subscriptions").upsert({driver_id:p.driver_id,plan_code:p.plan_code,status:"active",started_at:start.toISOString(),expires_at:expiry?.toISOString()||null,is_exempt:false,updated_at:start.toISOString()},{onConflict:"driver_id"});
+  if(sub.error)return notify("تعذر تفعيل الاشتراك: "+sub.error.message);
+ }
+ const u=await supabase.from("driver_subscription_payment_requests").update({status:approved?"approved":"rejected",reviewed_at:new Date().toISOString(),reviewed_by:user.id,admin_note:approved?"تم تأكيد التسديد": "لم يتم تأكيد التسديد"}).eq("id",p.id).eq("status","pending");
+ if(u.error)return notify("تعذر حفظ المراجعة: "+u.error.message);
+ notify(approved?"تم تأكيد التسديد وتفعيل الاشتراك.":"تم رفض طلب التسديد.");loadSubscriptionAdmin();
+}
+function ensureDriverSubscriptionPanel(){
+ const host=$('[data-panel="driver"]');if(!host||$("#driver-subscription-panel"))return;
+ const card=document.createElement("section");card.id="driver-subscription-panel";card.className="card subscription-panel";
+ card.innerHTML='<div class="table-heading"><div><span class="section-kicker">اشتراك السائق</span><h2>خطة التسديد والتفعيل</h2></div><span id="driver-subscription-status" class="subscription-status">جارٍ التحميل…</span></div><div id="driver-subscription-current"></div><div id="driver-subscription-plans">جارٍ تحميل الخطط…</div><form id="driver-subscription-form" class="service-form"><label>طريقة الدفع<select id="subscription-payment-method" required><option value="baridimob">بريدي موب</option><option value="ccp">تحويل CCP</option><option value="cash">نقدًا لدى الإدارة</option></select></label><label>رقم العملية أو مرجع التحويل<input id="subscription-payment-reference" required maxlength="100" placeholder="أدخل مرجع الدفع"></label><button class="primary-button" type="submit">إرسال طلب التسديد</button></form><div id="driver-subscription-history"></div>';
+ host.append(card);
+}
+async function loadDriverSubscription(){
+ const plans=await supabase.from("driver_subscription_plans").select("code,label,duration_months,price_dzd").eq("is_active",true).order("duration_months",{ascending:true,nullsFirst:false});
+ const current=await supabase.from("driver_subscriptions").select("plan_code,status,expires_at,is_exempt").eq("driver_id",user.id).maybeSingle();
+ const requests=await supabase.from("driver_subscription_payment_requests").select("plan_code,amount_dzd,payment_method,status,submitted_at").eq("driver_id",user.id).order("submitted_at",{ascending:false}).limit(5);
+ const status=$("#driver-subscription-status"),currentHost=$("#driver-subscription-current"),host=$("#driver-subscription-plans"),history=$("#driver-subscription-history");
+ if(current.error||plans.error){status.textContent="تعذر تحميل الاشتراك";host.textContent=current.error?.message||plans.error?.message;return;}
+ const sub=current.data;status.textContent=sub?.is_exempt?"معفى":sub?.status==="active"?"مفعل":sub?.status==="trial"?"تجريبي":"مجاني عند الإطلاق";
+ currentHost.textContent=sub?.expires_at?"تاريخ الانتهاء: "+new Date(sub.expires_at).toLocaleDateString("ar-DZ"):"يمكنك اختيار خطة مدفوعة عند توفرها.";
+ host.innerHTML="";
+ if(!plans.data?.length){host.textContent="لا توجد خطط متاحة حالياً. تواصل مع الإدارة.";return;}
+ for(const p of plans.data){
+  const label=document.createElement("label");label.className="subscription-plan";
+  label.innerHTML='<input type="radio" name="driver-plan" value="'+p.code+'" '+(p.code==="monthly"?"checked":"")+'><span><strong>'+esc(p.label)+'</strong><small>'+(p.duration_months?p.duration_months+" شهر":"مدى الحياة")+'</small></span><b>'+Number(p.price_dzd).toLocaleString("ar-DZ")+' دج</b>';host.append(label);
+ }
+ $("#driver-subscription-form").onsubmit=async e=>{
+  e.preventDefault();const selected=host.querySelector('input[name="driver-plan"]:checked');if(!selected)return notify("اختر خطة الاشتراك.");
+  const plan=plans.data.find(p=>p.code===selected.value);if(!plan||Number(plan.price_dzd)<=0)return notify("لم تحدد الإدارة سعر هذه الخطة بعد.");
+  const reference=$("#subscription-payment-reference").value.trim();if(!reference)return notify("أدخل مرجع عملية الدفع.");
+  const b=e.submitter;b.disabled=true;
+  const ins=await supabase.from("driver_subscription_payment_requests").insert({driver_id:user.id,plan_code:plan.code,amount_dzd:plan.price_dzd,payment_method:$("#subscription-payment-method").value,transaction_reference:reference});
+  b.disabled=false;if(ins.error)return notify("تعذر إرسال طلب التسديد: "+ins.error.message);
+  e.target.reset();notify("وصل طلب التسديد. سيُفعّل الاشتراك بعد مراجعة الإدارة.");loadDriverSubscription();
+ };
+ history.innerHTML="<h3>آخر طلبات التسديد</h3>"+(requests.data||[]).map(x=>'<div class="offer-row"><span>'+esc(x.plan_code)+' · '+Number(x.amount_dzd).toLocaleString("ar-DZ")+' دج</span><b>'+({pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"}[x.status]||x.status)+'</b></div>').join("");
+}
+async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin()]);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
  const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
