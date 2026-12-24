@@ -125,6 +125,13 @@
             <div class="history-heading"><div><span class="section-kicker">حسابك</span><h2 id="history-title">رحلاتي السابقة والحالية</h2></div><button class="text-button" id="refresh-history" type="button">تحديث ↻</button></div>
             <div id="customer-ride-history" aria-live="polite"><p class="history-empty">سجّل الدخول لعرض رحلاتك.</p></div>
           </section>
+
+          <section class="live-ride-card card" id="live-ride-card" hidden aria-live="polite">
+            <div class="history-heading"><div><span class="section-kicker">متابعة مباشرة</span><h2>السائق في الطريق إليك</h2></div><span class="live-track-pill"><i></i> مباشر</span></div>
+            <div class="live-ride-status" id="live-ride-status">جارٍ تحميل حالة الرحلة…</div>
+            <div id="customer-live-map" class="customer-live-map" role="img" aria-label="خريطة موقع السائق أثناء الرحلة"></div>
+            <div class="live-ride-foot"><span id="live-driver-updated">بانتظار موقع السائق…</span><span id="live-driver-distance"></span></div>
+          </section>
           <div class="trust-strip"><div><span class="trust-icon">✦</span><span><strong>سائقون موثوقون</strong><small>كل سائق تم التحقق منه</small></span></div><div><span class="trust-icon">◉</span><span><strong>تتبّع مباشر</strong><small>تابع رحلتك لحظة بلحظة</small></span></div><div><span class="trust-icon">♡</span><span><strong>دعم متواصل</strong><small>نحن هنا لمساعدتك دائمًا</small></span></div></div>
         </section>
 
