@@ -459,9 +459,11 @@ async function loadAdBanner(){
  if(a.target_url){const link=document.createElement("a");link.href=a.target_url;link.target="_blank";link.rel="noopener";link.append(media);slot.append(link);}else slot.append(media);
 }
 async function loadMarketReview(){
- const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id").eq("status","pending").order("created_at").limit(20);
- if(r.error){host.textContent=r.error.message;return;}host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row"><span>'+esc(a.title)+' · '+(a.ad_type==="sell"?"بيع":"شراء")+'</span><button class="offer-accept" data-market-approve="'+a.id+'">نشر</button></div>').join("")||"لا توجد إعلانات للمراجعة.";
- host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);loadMarketReview();});
+ const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id,image_path").eq("status","pending").order("created_at").limit(20);
+ if(r.error){host.textContent=r.error.message;return;}
+ host.innerHTML=(r.data||[]).map(a=>'<article class="offer-row">'+(a.image_path?'<img class="admin-thumb" src="'+esc(a.image_path)+'" alt="صورة الإعلان">':'')+'<span>'+esc(a.title)+' · '+(a.ad_type==="sell"?"بيع":"شراء")+'</span><button class="offer-accept" data-market-approve="'+a.id+'">نشر</button> <button class="decline-button" data-market-reject="'+a.id+'">رفض</button></article>').join("")||"لا توجد إعلانات للمراجعة.";
+ host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);notify("تم نشر الإعلان.");loadMarketReview();});
+ host.querySelectorAll("[data-market-reject]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"rejected"}).eq("id",b.dataset.marketReject);if(u.error)return notify(u.error.message);notify("تم رفض الإعلان.");loadMarketReview();});
 }
 async function loadDriverApprovalQueue(){
  const host=$("#driver-approval-queue");if(!host)return;
