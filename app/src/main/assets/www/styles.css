@@ -406,3 +406,10 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 #market-form input[type=file],#driver-application-form input[type=file],#signup-form input[type=file]{padding:12px;background:#f8fbf8;border:1px dashed #b7d2c1;border-radius:13px}
 #soula-driver-approvals .offer-row p{color:var(--pro-muted);line-height:1.7}
 @media(max-width:650px){#soula-admin-tools{grid-template-columns:1fr!important}#soula-driver-approvals{padding:14px}.admin-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Developer credits footer */
+.developer-footer{margin:28px 16px 18px;padding:22px 16px;text-align:center;border:1px solid var(--pro-line);border-radius:22px;background:linear-gradient(145deg,#f7fcf8,#edf6f0);color:var(--pro-muted);line-height:1.8}
+.developer-footer .developer-brand{font-weight:900;letter-spacing:2px;color:#0d443c;font-size:18px}
+.developer-footer p{margin:3px 0;font-size:13px}
+.developer-footer strong{color:#0d443c}
+.developer-footer small{display:block;margin-top:8px;font-size:11px}
