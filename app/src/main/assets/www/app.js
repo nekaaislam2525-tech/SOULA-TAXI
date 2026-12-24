@@ -494,6 +494,9 @@ function ensureAdminPanels(){
  const subs=document.createElement("section");subs.id="soula-subscription-admin";subs.className="card admin-table-card";
  subs.innerHTML='<h2>خطط اشتراك السائقين</h2><p class="heading-subtitle">حدد السعر بالدينار الجزائري لكل مدة، ثم احفظ.</p><div id="subscription-plan-editor">جارٍ التحميل…</div><hr><h2>طلبات تسديد الاشتراك</h2><button class="text-button" id="refresh-subscription-payments">تحديث</button><div id="subscription-payment-queue">جارٍ التحميل…</div>';
  admin.append(subs);$("#refresh-subscription-payments").onclick=loadSubscriptionAdmin;
+ const fare=document.createElement("section");fare.id="soula-fare-admin";fare.className="card admin-table-card";
+ fare.innerHTML='<h2>تسعيرة الرحلات والتخفيض</h2><p class="heading-subtitle">أدخل السعر المرجعي الذي تريد المقارنة به، وسيطبق النظام تخفيض 5% تلقائياً.</p><form id="fare-settings-form" class="fare-settings-grid"><label>السعر الأساسي (دج)<input id="fare-base" type="number" min="0" step="5" required></label><label>السعر لكل كيلومتر<input id="fare-km" type="number" min="0" step="1" required></label><label>السعر لكل دقيقة<input id="fare-minute" type="number" min="0" step=".5" required></label><label>الحد الأدنى للرحلة<input id="fare-minimum" type="number" min="0" step="5" required></label><label>التخفيض (%)<input id="fare-discount" type="number" min="0" max="50" step=".5" value="5" required></label><button class="primary-button" type="submit">حفظ التسعيرة</button></form><p id="fare-settings-status" class="heading-subtitle"></p>';
+ admin.append(fare);$("#fare-settings-form").onsubmit=saveFareSettings;
 }
 async function loadSubscriptionAdmin(){
  const editor=$("#subscription-plan-editor"),queue=$("#subscription-payment-queue");if(!editor||!queue)return;
@@ -569,7 +572,7 @@ async function loadDriverSubscription(){
  };
  history.innerHTML="<h3>آخر طلبات التسديد</h3>"+(requests.data||[]).map(x=>'<div class="offer-row"><span>'+esc(x.plan_code)+' · '+Number(x.amount_dzd).toLocaleString("ar-DZ")+' دج</span><b>'+({pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"}[x.status]||x.status)+'</b></div>').join("");
 }
-async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin()]);}
+async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
  const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
@@ -679,4 +682,23 @@ async function loadTruckDriverRequests(){
  const x=r.data[0],existing=await supabase.from("truck_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle();
  card.innerHTML='<h2>طلب نقل جديد</h2><p>من: '+esc(x.pickup_label)+'</p><p>إلى: '+esc(x.destination_label)+'</p><p>الحمولة: '+Number(x.payload_capacity_kg).toLocaleString("ar-DZ")+' كغ · '+esc(x.truck_size)+'</p><p>الموعد: '+new Date(x.scheduled_at).toLocaleString("ar-DZ")+'</p><p>السعر المقترح: '+Number(x.customer_offer_dzd).toLocaleString("ar-DZ")+' دج</p>'+(existing.data?'<p>عرضك: '+Number(existing.data.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</p>':'<label>عرضك بالسعر (دج)<input id="truck-driver-price" type="number" min="100" value="'+Number(x.customer_offer_dzd||0)+'"></label><button id="truck-send-offer" class="accept-button">إرسال العرض</button>');
  $("#truck-send-offer")?.addEventListener("click",async()=>{const price=Number($("#truck-driver-price").value);if(!Number.isFinite(price)||price<100)return notify("أدخل سعراً صحيحاً.");const a=await supabase.from("truck_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرض الشاحنة.");loadTruckDriverRequests();});
+}
+
+async function loadFareAdmin(){
+ const form=$("#fare-settings-form");if(!form)return;
+ const r=await supabase.from("fare_settings").select("id,base_fare,price_per_km,price_per_minute,minimum_fare,discount_percent").is("service_area_id",null).eq("is_active",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(r.error){$("#fare-settings-status").textContent="تعذر تحميل التسعيرة: "+r.error.message;return;}
+ if(!r.data){$("#fare-settings-status").textContent="لا توجد تسعيرة نشطة.";return;}
+ const x=r.data;form.dataset.fareId=x.id;
+ $("#fare-base").value=x.base_fare;$("#fare-km").value=x.price_per_km;$("#fare-minute").value=x.price_per_minute;$("#fare-minimum").value=x.minimum_fare;$("#fare-discount").value=x.discount_percent??5;
+ $("#fare-settings-status").textContent="التخفيض الحالي: "+Number(x.discount_percent??5)+"%";
+}
+async function saveFareSettings(e){
+ e.preventDefault();const f=e.currentTarget,id=f.dataset.fareId;if(!id)return notify("لم يتم تحميل إعدادات التسعيرة.");
+ const values={base_fare:Number($("#fare-base").value),price_per_km:Number($("#fare-km").value),price_per_minute:Number($("#fare-minute").value),minimum_fare:Number($("#fare-minimum").value),discount_percent:Number($("#fare-discount").value)};
+ if(Object.values(values).some(x=>!Number.isFinite(x)||x<0)||values.discount_percent>50)return notify("تحقق من قيم التسعيرة والتخفيض.");
+ const b=f.querySelector("button");b.disabled=true;
+ const r=await supabase.from("fare_settings").update(values).eq("id",id);
+ b.disabled=false;if(r.error)return notify("تعذر حفظ التسعيرة: "+r.error.message);
+ notify("تم حفظ التسعيرة وتطبيق التخفيض على الطلبات الجديدة.");loadFareAdmin();
 }
