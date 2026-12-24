@@ -604,7 +604,7 @@ async function loadAdminOverview(){
   return '<tr><td class="ride-id">#'+esc(String(x.id).slice(0,8))+'</td><td>'+esc(names.get(x.customer_id)||"—")+'</td><td>'+esc(names.get(x.driver_id)||"لم يُعيّن")+'</td><td>'+esc(req.destination_label||"—")+'</td><td>'+fare+'</td><td><span class="status-badge '+(status==="completed"?"complete":status==="cancelled"||status==="expired"?"cancelled":"progress")+'">'+(labels[status]||esc(status))+'</span></td></tr>';
  }).join("");
 }
-async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);$PLACEHOLDERasync function loadAdminTools(){ensureAdminPanels();await Promise.all([loadAdminOverview(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);if(!adminOverviewTimer)adminOverviewTimer=setInterval(loadAdminOverview,30000);}
+async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadAdminOverview(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);if(!adminOverviewTimer)adminOverviewTimer=setInterval(loadAdminOverview,30000);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
  const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
