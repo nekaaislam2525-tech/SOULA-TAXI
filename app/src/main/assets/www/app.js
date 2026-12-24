@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const supabase=createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
@@ -22,7 +22,7 @@ function updateAccountUI(){
 async function refreshAccount(session){
  user=session?.user||null;
  $(".app-shell").hidden=!user;
- if(!user){if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();return;}profile=null;driver=null;activeRide=null;
+ if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
@@ -30,7 +30,7 @@ async function refreshAccount(session){
  if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
- if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory()}
+ if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(loadCustomerHistory,15000)}
 }
 
 const appUpdateButton=$("#app-update-button");
