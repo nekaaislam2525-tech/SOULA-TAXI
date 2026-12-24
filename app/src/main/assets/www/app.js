@@ -376,14 +376,14 @@ $("#market-form")?.addEventListener("submit",async e=>{
  }catch(err){notify("تعذر إرسال الإعلان: "+err.message)}finally{b.disabled=false}
 });
 async function loadMarketplace(){
- const r=await supabase.from("marketplace_ads").select("id,owner_id,ad_type,title,description,category,price_dzd,contact_phone,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);
+ const r=await supabase.from("marketplace_ads").select("id,owner_id,ad_type,title,description,category,price_dzd,contact_phone,image_path,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);
  const host=$("#market-list");if(r.error){host.textContent="تعذر تحميل الإعلانات.";return;}
  const ids=[...new Set((r.data||[]).map(a=>a.owner_id))];
  const pr=ids.length?await supabase.from("user_presence").select("user_id,is_online,last_seen_at").in("user_id",ids):{data:[]};
  const online=new Set((pr.data||[]).filter(x=>x.is_online&&Date.now()-new Date(x.last_seen_at).getTime()<90000).map(x=>x.user_id));
  host.innerHTML=(r.data||[]).map(a=>{
   const badge=online.has(a.owner_id)?"🟢 صاحب الإعلان متصل":"⚪ غير متصل حالياً";
-  return "<article class='market-item'><b>"+esc(a.title)+"</b><span>"+(a.ad_type==="sell"?"للبيع":"مطلوب للشراء")+"</span><small class='seller-presence'>"+badge+"</small><p>"+esc(a.description)+"</p><strong>"+(a.price_dzd?Number(a.price_dzd).toLocaleString("ar-DZ")+" دج":"السعر عند التواصل")+"</strong></article>";
+  return "<article class='market-item'>"+(a.image_path?"<img class='market-photo' src='"+esc(a.image_path)+"' alt='صورة الإعلان' loading='lazy'>":"")+"<b>"+esc(a.title)+"</b><span>"+(a.ad_type==="sell"?"للبيع":"مطلوب للشراء")+"</span><small class='seller-presence'>"+badge+"</small><p>"+esc(a.description)+"</p><strong>"+(a.price_dzd?Number(a.price_dzd).toLocaleString("ar-DZ")+" دج":"السعر عند التواصل")+"</strong></article>";
  }).join("")||"<p>لا توجد إعلانات منشورة حالياً.</p>";
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)setPresence(false);else if(user)setPresence(true);});
