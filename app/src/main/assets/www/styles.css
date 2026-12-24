@@ -474,3 +474,7 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .fare-settings-grid input{width:100%;min-height:42px;border:1px solid #e1e9e3;border-radius:9px;padding:9px;background:#fff;color:#29483c}
 #soula-fare-admin{margin-top:20px;padding:22px}
 #fare-settings-status{margin-top:12px}
+
+
+.ride-rating-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:12px;border-radius:12px;background:#f4f8f4}.ride-rating-form label{display:flex;align-items:center;gap:8px;font-size:12px;color:#52645b}.ride-rating-form select,.ride-rating-form input{min-width:0;border:1px solid #dce7de;border-radius:8px;padding:9px;background:#fff;color:#20382e}.ride-rating-form input{flex:1}.ride-rating-form button{border:0;border-radius:8px;padding:10px 14px;background:var(--forest);color:#fff;font-weight:700}.rating-done{display:inline-block;margin-top:10px;color:#27724e;font-weight:700}
+@media(max-width:560px){.ride-rating-form{align-items:stretch;flex-direction:column}.ride-rating-form label{justify-content:space-between}.ride-rating-form select,.ride-rating-form input,.ride-rating-form button{width:100%}}
