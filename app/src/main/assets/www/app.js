@@ -29,13 +29,13 @@ async function refreshAccount(session){
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
- if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
+ if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
 }
 
 const appUpdateButton=$("#app-update-button");
 appUpdateButton?.addEventListener("click",()=>{
  const url="https://github.com/nekaaislam2525-tech/SOULA-TAXI/actions/workflows/build-apk.yml";
- notify("افتح صفحة البناء في GitHub ثم نزّل أحدث ملف SOULA-TAXI-debug-apk من Artifacts.");
+ notify("افتح صفحة البناء في GitHub ثم نزّل أحدث ملف SOULA-TAXI-Next الموقّع من Artifacts.");
  if(window.SoulaNative?.openExternal)window.SoulaNative.openExternal(url);
  else window.open(url,"_blank","noopener");
 });
@@ -115,20 +115,26 @@ $("#signup-form").addEventListener("submit",async e=>{
  }finally{b.disabled=false;b.textContent=original;}
 });
 async function uploadIdentityDocument(file,documentType){
+ let uploadedPath=null;
  try{
   if(!user)return "يجب تسجيل الدخول أولاً.";
   if(!(file instanceof File)||!file.size)return "اختر صورة بطاقة التعريف أو رخصة السياقة أولاً.";
-  if(file.size>5*1024*1024)return "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type))return "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.";
+  if(file.size>8*1024*1024)return "حجم الصورة كبير. اختر صورة لا تتجاوز 8 ميغابايت.";
   if(!["national_id","driver_license"].includes(documentType))return "نوع الوثيقة غير صحيح.";
+  const fileName=(file.name||"").toLowerCase();
+  const extFromName=fileName.includes(".")?fileName.split(".").pop():"";
+  const mimeByExt={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+  const mime=["image/jpeg","image/png","image/webp"].includes((file.type||"").toLowerCase())?file.type.toLowerCase():mimeByExt[extFromName];
+  if(!mime)return "صيغة الصورة غير مدعومة. اختر JPG أو PNG أو WebP من الهاتف.";
   const old=await supabase.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
   if(old.error)throw old.error;
   if(old.data?.status==="approved")return "تم اعتماد وثيقتك بالفعل.";
-  if(old.data?.status==="pending")return "وثيقتك قيد المراجعة بالفعل. انتظر قرار الإدارة.";
-  const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+  if(old.data?.status==="pending")return "وثيقتك قيد المراجعة بالفعل. لا حاجة لإرسالها مرة أخرى.";
+  const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
   const path=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
-  const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:file.type,upsert:false});
+  const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:mime,cacheControl:"3600",upsert:false});
   if(up.error)throw up.error;
+  uploadedPath=path;
   let saved;
   if(old.data?.status==="rejected"){
    saved=await supabase.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id).eq("status","rejected");
@@ -138,8 +144,10 @@ async function uploadIdentityDocument(file,documentType){
   if(saved.error)throw saved.error;
   return null;
  }catch(error){
+  if(uploadedPath){const cleanup=await supabase.storage.from("soula-identity-documents").remove([uploadedPath]);if(cleanup.error)console.warn("Identity file cleanup:",cleanup.error.message);}
   console.error("Identity upload failed:",error);
-  return "تعذر إرسال الوثيقة: "+(error?.message||"خطأ غير معروف");
+  const message=error?.message||"خطأ غير معروف";
+  return "تعذر إرسال الوثيقة: "+(message.includes("Bucket not found")?"مخزن الوثائق غير مهيأ. تواصل مع الإدارة.":message.includes("row-level security")?"صلاحية رفع الوثائق غير مفعّلة لهذا الحساب.":message);
  }
 }
 async function setPresence(online){
@@ -363,7 +371,7 @@ async function ensureIdentityWidget(){
  if(r.data?.status==="approved"){host.textContent="تم التحقق من وثيقتك. يمكنك استخدام خدمات SOULA TAXI.";return;}
  if(r.data?.status==="pending"){host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. انتظر الموافقة قبل طلب الرحلات.</p>";return;}
  host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>اختر صورة واضحة لبطاقة التعريف أو رخصة السياقة. لا تظهر الصورة للسائقين، وتراجعها الإدارة فقط.</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الحالة: '+(r.data?.status==="rejected"?"مرفوضة — يمكنك إعادة الإرسال":"لم تُرسل بعد")+'</small>';
- $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,file=$("#identity-self-file").files[0],button=form.querySelector("button");button.disabled=true;button.textContent="جارٍ رفع الوثيقة…";const err=await uploadIdentityDocument(file,$("#identity-self-type").value);button.disabled=false;button.textContent="إرسال الوثيقة بأمان";if(err)return notify(err);notify("تم إرسال الوثيقة بنجاح وهي الآن قيد المراجعة.");await ensureIdentityWidget();});
+ $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,file=$("#identity-self-file").files[0],button=form.querySelector("button");button.disabled=true;button.textContent="جارٍ رفع الوثيقة…";const err=await uploadIdentityDocument(file,$("#identity-self-type").value);button.disabled=false;button.textContent="إرسال الوثيقة بأمان";if(err)return notify(err);notify("تم إرسال الوثيقة بنجاح وهي الآن قيد المراجعة.");form.reset();await ensureIdentityWidget();});
 }
 function ensureAdminPanels(){
  const admin=$('[data-panel="admin"]');if(!admin||$("#soula-admin-tools"))return;
