@@ -343,7 +343,7 @@ async function loadCustomerHistory(){
  if(!user){host.innerHTML='<p class="history-empty">سجّل الدخول لعرض رحلاتك.</p>';return;}
  host.innerHTML='<p class="history-empty">جارٍ تحميل الرحلات…</p>';
  const r=await supabase.from("ride_requests")
-  .select("id,pickup_label,destination_label,status,created_at,estimated_fare_dzd,customer_offer_dzd,rides(id,status,final_fare_dzd,completed_at)")
+  .select("id,pickup_label,destination_label,status,created_at,estimated_fare_dzd,customer_offer_dzd,rides(id,status,final_fare_dzd,completed_at,driver_id)")
   .eq("customer_id",user.id).order("created_at",{ascending:false}).limit(12);
  if(r.error){host.innerHTML='<p class="history-empty">تعذر تحميل الرحلات الآن. اضغط تحديث للمحاولة مجدداً.</p>';return;}
  const rows=r.data||[];
