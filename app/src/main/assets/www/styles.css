@@ -439,3 +439,32 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .customer-live-map{height:300px;min-height:240px;border-radius:16px;overflow:hidden;background:#e8eee9;z-index:0}
 .live-ride-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:#74857b;font-size:11px}
 @media(max-width:680px){.live-ride-card{padding:15px}.customer-live-map{height:260px}}
+
+/* Driver subscription and payment plans */
+.subscription-panel{margin-top:22px;padding:22px;display:grid;gap:14px}
+.subscription-panel .table-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.subscription-panel h2{margin:0;font-size:18px}
+.subscription-status{border-radius:20px;padding:6px 12px;background:#eaf5ed;color:#24634a;font-size:12px;font-weight:700}
+#driver-subscription-current{font-size:12px;color:#718078}
+#driver-subscription-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.subscription-plan{display:flex;align-items:center;gap:10px;border:1px solid #e6eee8;border-radius:12px;padding:12px;cursor:pointer}
+.subscription-plan input{accent-color:#0d7668}
+.subscription-plan span{display:grid;gap:3px;flex:1}
+.subscription-plan strong{font-size:13px;color:#29483c}
+.subscription-plan small{font-size:10px;color:#84928a}
+.subscription-plan b{font-size:12px;color:#0d443c;white-space:nowrap}
+#driver-subscription-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;padding-top:14px;border-top:1px solid #edf0ed}
+#driver-subscription-form label,.subscription-plan-admin label{display:grid;gap:6px;font-size:11px;color:#64766c}
+#driver-subscription-form input,#driver-subscription-form select,.subscription-plan-admin input[type=number]{width:100%;min-height:40px;border:1px solid #e3eae4;border-radius:8px;padding:8px;background:#fff;color:#29483c}
+#driver-subscription-history{display:grid;gap:6px}
+#driver-subscription-history h3{font-size:13px;margin:8px 0 0}
+#soula-subscription-admin{margin-top:20px;padding:22px}
+#subscription-plan-editor{display:grid;gap:10px}
+.subscription-plan-admin{display:grid;grid-template-columns:1fr minmax(110px,160px) auto auto;gap:10px;align-items:center;padding:10px;border:1px solid #edf0ed;border-radius:10px}
+.subscription-plan-admin>strong{font-size:12px}
+.subscription-plan-admin label:last-of-type{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#subscription-payment-queue{display:grid;gap:8px}
+#subscription-payment-queue .offer-row{flex-wrap:wrap}
+#subscription-payment-queue .offer-row>div{display:grid;gap:4px;flex:1;min-width:180px}
+#subscription-payment-queue small{color:#84928a;font-size:10px;overflow-wrap:anywhere}
+@media(max-width:620px){.subscription-plan-admin{grid-template-columns:1fr 1fr}.subscription-plan-admin>strong{grid-column:1/-1}.subscription-panel{padding:15px}}
