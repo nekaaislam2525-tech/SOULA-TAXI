@@ -15,7 +15,7 @@ function updateAccountUI(){
  $("#auth-account-state").hidden=!user;$("#logout-button").hidden=!user;$("#backup-export").hidden=!user;
  $("#login-form").hidden=!!user;$("#signup-form").hidden=!!user;$(".auth-tabs").hidden=!!user;
  $("#driver-application-form").hidden=!user||profile?.account_role==="driver"||!!driver;
- if(user)$("#auth-account-state").textContent=profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب راكب. الحجز متاح بعد ضبط أسعار الرحلات.";
+ if(user)$("#auth-account-state").textContent=profile?.account_status==="pending"?"حسابك بانتظار موافقة الإدارة. يمكنك متابعة حالة وثيقتك من هنا.":profile?.account_role==="driver"?"حساب سائق معتمد. يمكنك استقبال الرحلات.":driver?"طلب السائق قيد مراجعة الإدارة.":"حساب راكب. الحجز متاح بعد ضبط أسعار الرحلات.";
  const admin=$('.role-button[data-view="admin"]'), drv=$('.role-button[data-view="driver"]');
  admin.hidden=profile?.account_role!=="admin";drv.hidden=profile?.account_role!=="driver"&&!driver;
 }
@@ -27,9 +27,9 @@ async function refreshAccount(session){
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
- if(profile.account_status!=="active"){notify(profile.account_status==="pending"?"حسابك بانتظار موافقة الإدارة.":"تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
+ if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
- driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
+ driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
  if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
 }
 
@@ -219,6 +219,7 @@ $("#ride-form").addEventListener("submit",async e=>{
  b.disabled=true;
  b.textContent="جارٍ إرسال الطلب…";
  try{
+  if(profile?.account_status!=="active")throw new Error("حسابك بانتظار موافقة الإدارة قبل طلب الرحلات.");
   const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();
   if(identity.error)throw identity.error;
   if(identity.data?.status!=="approved")throw new Error(identity.data?.status==="pending"?"وثيقة الهوية قيد المراجعة. يمكنك طلب الرحلة بعد اعتمادها من الإدارة.":"يجب رفع بطاقة التعريف أو رخصة السياقة وإرسالها للمراجعة قبل أول طلب.");
@@ -365,10 +366,10 @@ if(mainEl){
  mainEl.append(marketPanel);
 }
 $$(".role-button").forEach(b=>{if(b.dataset.view==="truck"||b.dataset.view==="market")b.addEventListener("click",()=>{if(!user)return openAuth();panel(b.dataset.view);if(b.dataset.view==="market")loadMarketplace();});});
-$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية قبل طلب النقل.");const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
+$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();if(profile?.account_status!=="active")return notify("حسابك بانتظار موافقة الإدارة.");const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية قبل طلب النقل.");const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
 async function loadTruckOffers(id){const host=$("#truck-offers");const r=await supabase.from("truck_offers").select("id,driver_id,offered_fare_dzd,message,status").eq("request_id",id).order("created_at",{ascending:false});if(r.error){host.textContent=r.error.message;return;}host.innerHTML="<h3>عروض السائقين</h3>"+(r.data||[]).map(o=>'<div class="offer-row"><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong>'+(o.status==="pending"?'<button class="offer-accept" data-truck-offer="'+o.id+'">قبول العرض</button>':esc(o.status))+'</div>').join("");host.querySelectorAll("[data-truck-offer]").forEach(b=>b.onclick=async()=>{const a=await supabase.rpc("customer_accept_truck_offer",{p_offer_id:b.dataset.truckOffer});if(a.error)return notify(a.error.message);notify("تم قبول عرض الشاحنة.");loadTruckOffers(id);});}
 $("#market-form")?.addEventListener("submit",async e=>{
- e.preventDefault();if(!user)return openAuth();const b=e.currentTarget.querySelector("button[type=submit]");b.disabled=true;
+ e.preventDefault();if(!user)return openAuth();if(profile?.account_status!=="active")return notify("حسابك بانتظار موافقة الإدارة قبل نشر الإعلانات.");const b=e.currentTarget.querySelector("button[type=submit]");b.disabled=true;
  try{
   let imagePath=null;const file=$("#market-image")?.files?.[0];
   if(file){const paths=await uploadPublicImages([file],"soula-marketplace-images",1);imagePath=publicImageUrl("soula-marketplace-images",paths[0]);}
@@ -397,8 +398,8 @@ async function ensureIdentityWidget(){
  host.textContent="جارٍ فحص حالة وثيقة الهوية…";host.hidden=false;
  const r=await supabase.from("customer_identity_verifications").select("status,document_type").eq("user_id",user.id).maybeSingle();
  if(r.error){host.textContent="تعذر تحميل حالة الوثيقة: "+r.error.message;return;}
- if(r.data?.status==="approved"){host.textContent="تم التحقق من وثيقتك. يمكنك استخدام خدمات SOULA TAXI.";return;}
- if(r.data?.status==="pending"){host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. انتظر الموافقة قبل طلب الرحلات.</p>";return;}
+ if(r.data?.status==="approved"){host.textContent=profile?.account_status==="pending"?"تم التحقق من وثيقتك. حسابك بانتظار موافقة الإدارة قبل استخدام الخدمات.":"تم التحقق من وثيقتك. يمكنك استخدام خدمات SOULA TAXI.";return;}
+ if(r.data?.status==="pending"){host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. وبعد اعتمادها ستراجع الإدارة تفعيل حسابك.</p>";return;}
  host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>اختر صورة واضحة لبطاقة التعريف أو رخصة السياقة. لا تظهر الصورة للسائقين، وتراجعها الإدارة فقط.</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الحالة: '+(r.data?.status==="rejected"?"مرفوضة — يمكنك إعادة الإرسال":"لم تُرسل بعد")+'</small>';
  $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,file=$("#identity-self-file").files[0],button=form.querySelector("button");button.disabled=true;button.textContent="جارٍ رفع الوثيقة…";const err=await uploadIdentityDocument(file,$("#identity-self-type").value);button.disabled=false;button.textContent="إرسال الوثيقة بأمان";if(err)return notify(err);notify("تم إرسال الوثيقة بنجاح وهي الآن قيد المراجعة.");form.reset();await ensureIdentityWidget();});
 }
