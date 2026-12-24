@@ -497,12 +497,23 @@ async function reviewDriverApplication(id,status){
 }
 async function loadAccountApprovalQueue(){
  const host=$("#account-approval-queue");if(!host)return;
- const r=await supabase.from("profiles").select("id,full_name,phone,account_role").eq("account_status","pending").order("created_at").limit(30);
+ const r=await supabase.from("profiles").select("id,full_name,phone,account_role").eq("account_status","pending").order("created_at").limit(50);
  if(r.error){host.textContent="تعذر تحميل الحسابات: "+r.error.message;return;}
- host.innerHTML="";
- if(!r.data?.length){host.textContent="لا توجد حسابات معلقة.";return;}
- for(const p of r.data){const row=document.createElement("div");row.className="offer-row";const label=document.createElement("b");label.textContent=(p.full_name||"حساب جديد")+" · "+(p.phone||"");row.append(label);
-  for(const [text,status] of [["تفعيل","active"],["تعليق","suspended"]]){const b=document.createElement("button");b.className=status==="active"?"offer-accept":"decline-button";b.textContent=text;b.onclick=async()=>{const u=await supabase.from("profiles").update({account_status:status}).eq("id",p.id);if(u.error)return notify(u.error.message);notify("تم تحديث الحساب.");loadAccountApprovalQueue();};row.append(b);}host.append(row);}
+ host.innerHTML="";if(!r.data?.length){host.textContent="لا توجد حسابات معلقة.";return;}
+ const ids=r.data.map(p=>p.id),drivers=await supabase.from("driver_profiles").select("user_id").in("user_id",ids);
+ if(drivers.error){host.textContent="تعذر فرز طلبات السائقين.";return;}
+ const driverIds=new Set((drivers.data||[]).map(x=>x.user_id)),customers=r.data.filter(p=>!driverIds.has(p.id));
+ if(!customers.length){host.textContent="طلبات السائقين تظهر في قسم اعتماد السائقين أعلاه.";return;}
+ for(const p of customers){
+  const row=document.createElement("div");row.className="offer-row";const label=document.createElement("b");label.textContent=(p.full_name||"حساب جديد")+" · "+(p.phone||"");row.append(label);
+  for(const [text,status] of [["تفعيل","active"],["تعليق","suspended"]]){
+   const btn=document.createElement("button");btn.className=status==="active"?"offer-accept":"decline-button";btn.textContent=text;
+   btn.onclick=async()=>{
+    if(status==="active"){const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",p.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("اعتمد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
+    const u=await supabase.from("profiles").update({account_status:status}).eq("id",p.id);if(u.error)return notify("تعذر تحديث الحساب: "+u.error.message);notify(status==="active"?"تم تفعيل الحساب.":"تم تعليق الحساب.");loadAccountApprovalQueue();
+   };row.append(btn);
+  }host.append(row);
+ }
 }
 async function loadTruckDriverRequests(){
  const card=$(".request-card");if(!card)return;
