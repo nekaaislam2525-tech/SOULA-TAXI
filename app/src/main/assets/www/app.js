@@ -22,7 +22,7 @@ function updateAccountUI(){
 async function refreshAccount(session){
  user=session?.user||null;
  $(".app-shell").hidden=!user;
- if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
+ if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(liveRidePoll)clearInterval(liveRidePoll);liveRidePoll=null;if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
@@ -30,7 +30,7 @@ async function refreshAccount(session){
  if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
- if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(loadCustomerHistory,15000)}
+ if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory();await loadCustomerLiveRide();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(async()=>{await loadCustomerHistory();await loadCustomerLiveRide()},12000)}
 }
 
 const appUpdateButton=$("#app-update-button");
@@ -293,6 +293,49 @@ async function loadCustomerOffers(){
 }
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
+
+async function loadCustomerLiveRide(){
+ const card=$("#live-ride-card");if(!card||!user||profile?.account_role!=="customer"||liveRideBusy)return;
+ liveRideBusy=true;
+ try{
+  const q=await supabase.from("rides").select("id,status,driver_id,final_fare_dzd,ride_requests(pickup_label,destination_label,pickup_lat,pickup_lng,destination_lat,destination_lng)")
+   .eq("customer_id",user.id).in("status",["accepted","driver_arriving","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(q.error){$("#live-ride-status").textContent="تعذر تحديث موقع الرحلة الآن.";card.hidden=false;return;}
+  if(!q.data){card.hidden=true;return;}
+  card.hidden=false;
+  const ride=q.data,req=ride.ride_requests||{};
+  const labels={accepted:"تم قبول طلبك — السائق يتجه إلى نقطة الانطلاق",driver_arriving:"السائق وصل إلى الطريق إليك",in_progress:"رحلتك جارية — نتمنى لك رحلة آمنة"};
+  $("#live-ride-status").textContent=labels[ride.status]||"رحلتك نشطة";
+  if(!window.L)return;
+  if(!liveRideMap){
+   liveRideMap=L.map("customer-live-map",{zoomControl:true,scrollWheelZoom:false}).setView([36.263,6.693],12);
+   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveRideMap);
+  }
+  const loc=await supabase.from("driver_locations").select("latitude,longitude,heading,updated_at").eq("driver_id",ride.driver_id).maybeSingle();
+  if(loc.error){$("#live-driver-updated").textContent="بانتظار إتاحة موقع السائق…";return;}
+  if(loc.data){
+   const p=loc.data,point=[Number(p.latitude),Number(p.longitude)];
+   if(Number.isFinite(point[0])&&Number.isFinite(point[1])){
+    if(!liveDriverMarker)liveDriverMarker=L.marker(point).addTo(liveRideMap).bindPopup("موقع السائق");
+    else liveDriverMarker.setLatLng(point);
+    const age=Math.max(0,Math.round((Date.now()-new Date(p.updated_at).getTime())/1000));
+    $("#live-driver-updated").textContent=age<45?"تم تحديث الموقع الآن":age<180?"آخر تحديث منذ "+age+" ثانية":"الموقع لم يتحدث منذ "+Math.floor(age/60)+" دقيقة";
+    if(Number.isFinite(Number(p.heading)))liveDriverMarker.setRotationAngle?.(Number(p.heading));
+    const dest=[Number(req.destination_lat),Number(req.destination_lng)];
+    if(Number.isFinite(dest[0])&&Number.isFinite(dest[1])&&Math.abs(dest[0])<=90&&Math.abs(dest[1])<=180){
+     if(!liveDestinationMarker)liveDestinationMarker=L.circleMarker(dest,{radius:8,color:"#c58b32",fillColor:"#f2c36c",fillOpacity:.9}).addTo(liveRideMap).bindPopup("الوجهة");
+     else liveDestinationMarker.setLatLng(dest);
+     const bounds=L.latLngBounds([point,dest]);if(!liveRouteLine)liveRouteLine=L.polyline([point,dest],{color:"#0d7664",weight:4,dashArray:"7 7"}).addTo(liveRideMap);else liveRouteLine.setLatLngs([point,dest]);
+     liveRideMap.fitBounds(bounds.pad(.22));
+    }else liveRideMap.setView(point,15);
+   }
+  }else $("#live-driver-updated").textContent="السائق لم يرسل موقعه بعد.";
+  $("#live-driver-distance").textContent=ride.final_fare_dzd?Number(ride.final_fare_dzd).toLocaleString("ar-DZ")+" دج":"";
+  setTimeout(()=>liveRideMap?.invalidateSize(),120);
+ }catch(e){console.warn("Live ride tracking:",e);$("#live-ride-status").textContent="تعذر تحديث بيانات التتبع."}
+ finally{liveRideBusy=false}
+}
+
 async function loadCustomerHistory(){
  const host=$("#customer-ride-history");if(!host)return;
  if(!user){host.innerHTML='<p class="history-empty">سجّل الدخول لعرض رحلاتك.</p>';return;}
@@ -363,13 +406,14 @@ $("#online-toggle").addEventListener("click",async()=>{
  if(r.error)return notify("تعذر تغيير حالة الاتصال: "+r.error.message);
  if(next)startTracking();else stopTracking();await loadDriver();notify(next?"أنت متصل لاستقبال الرحلات.":"تم إيقاف استقبال الرحلات.");
 });
-function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=navigator.geolocation.watchPosition(async p=>{if(!user||!driver?.is_online)return;const c=p.coords;const r=await supabase.from("driver_locations").upsert({driver_id:user.id,latitude:c.latitude,longitude:c.longitude,heading:c.heading});if(r.error)console.warn(r.error.message)},e=>notify("تعذر تحديث موقع السائق: "+e.message),{enableHighAccuracy:true,maximumAge:8000,timeout:15000})}
+function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=navigator.geolocation.watchPosition(async p=>{if(!user||!driver?.is_online)return;const c=p.coords;const r=await supabase.from("driver_locations").upsert({driver_id:user.id,latitude:c.latitude,longitude:c.longitude,heading:c.heading,updated_at:new Date().toISOString()});if(r.error)console.warn(r.error.message)},e=>notify("تعذر تحديث موقع السائق: "+e.message),{enableHighAccuracy:true,maximumAge:8000,timeout:15000})}
 function stopTracking(){if(watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;if(poll)clearInterval(poll);poll=null}
 $("#more-cars").addEventListener("click",()=>notify("اختر فئة السيارة من القائمة."));
 $$("[data-review]").forEach(b=>b.addEventListener("click",()=>notify("مراجعة السائق تتطلب حساب إدارة معتمدًا.")));
 
 /* SOULA TAXI v0.3 service improvements */
 let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
+let liveRideMap=null,liveDriverMarker=null,liveDestinationMarker=null,liveRouteLine=null,liveRidePoll=null,liveRideBusy=false;
 function initRouteMap(){
  const el=$("#route-map");if(!el||!window.L||routeMap)return;
  routeMap=L.map(el,{zoomControl:true}).setView([36.263,6.693],12);
