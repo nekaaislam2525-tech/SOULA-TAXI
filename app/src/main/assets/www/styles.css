@@ -390,3 +390,19 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
  .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* PRO admin approval and image galleries */
+.admin-view>.admin-stats,.admin-view>.admin-content-grid:not(#soula-admin-tools){display:none!important}
+#soula-admin-tools,#soula-driver-approvals{margin-top:22px;gap:18px}
+#soula-driver-approvals{padding:clamp(16px,2vw,26px);border:1px solid var(--pro-line);border-radius:22px;background:#fff;box-shadow:var(--pro-shadow)}
+#soula-driver-approvals h2{color:var(--pro-forest);font-weight:900;margin:12px 0}
+#soula-driver-approvals hr{border:0;border-top:1px solid var(--pro-line);margin:20px 0}
+#driver-approval-queue,#account-approval-queue,#identity-queue,#market-review-queue{display:grid;gap:12px;margin-top:12px}
+#driver-approval-queue .offer-row,#account-approval-queue .offer-row{padding:16px;border-radius:17px;background:#fbfdfb;border:1px solid var(--pro-line)}
+.admin-photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px;margin:12px 0}
+.admin-photo-grid img,.admin-thumb{width:100%;height:112px;object-fit:cover;border-radius:12px;border:1px solid var(--pro-line)}
+.market-photo{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:15px;margin:0 0 12px}
+.market-item{overflow:hidden}
+#market-form input[type=file],#driver-application-form input[type=file],#signup-form input[type=file]{padding:12px;background:#f8fbf8;border:1px dashed #b7d2c1;border-radius:13px}
+#soula-driver-approvals .offer-row p{color:var(--pro-muted);line-height:1.7}
+@media(max-width:650px){#soula-admin-tools{grid-template-columns:1fr!important}#soula-driver-approvals{padding:14px}.admin-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
