@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const supabase=createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
@@ -574,7 +574,37 @@ async function loadDriverSubscription(){
  };
  history.innerHTML="<h3>آخر طلبات التسديد</h3>"+(requests.data||[]).map(x=>'<div class="offer-row"><span>'+esc(x.plan_code)+' · '+Number(x.amount_dzd).toLocaleString("ar-DZ")+' دج</span><b>'+({pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"}[x.status]||x.status)+'</b></div>').join("");
 }
-async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);}
+async function loadAdminOverview(){
+ const metrics={rides:$('[data-admin-metric="rides"]'),drivers:$('[data-admin-metric="drivers"]'),revenue:$('[data-admin-metric="revenue"]'),active:$('[data-admin-metric="active"]')};
+ if(!user||profile?.account_role!=="admin")return;
+ const start=new Date();start.setHours(0,0,0,0);
+ const [allRides,onlineDrivers,activeRides,todayRevenue,recent]=await Promise.all([
+  supabase.from("rides").select("id",{count:"exact",head:true}),
+  supabase.from("driver_profiles").select("user_id",{count:"exact",head:true}).eq("verification_status","approved").eq("is_online",true),
+  supabase.from("rides").select("id",{count:"exact",head:true}).in("status",["accepted","driver_arriving","in_progress"]),
+  supabase.from("rides").select("final_fare_dzd").eq("status","completed").gte("completed_at",start.toISOString()),
+  supabase.from("rides").select("id,status,final_fare_dzd,created_at,customer_id,driver_id,ride_requests(pickup_label,destination_label)").order("created_at",{ascending:false}).limit(8)
+ ]);
+ if(metrics.rides)metrics.rides.textContent=allRides.error?"—":Number(allRides.count||0).toLocaleString("ar-DZ");
+ if(metrics.drivers)metrics.drivers.textContent=onlineDrivers.error?"—":Number(onlineDrivers.count||0).toLocaleString("ar-DZ");
+ if(metrics.active)metrics.active.textContent=activeRides.error?"—":Number(activeRides.count||0).toLocaleString("ar-DZ");
+ if(metrics.revenue){const total=(todayRevenue.data||[]).reduce((sum,x)=>sum+Number(x.final_fare_dzd||0),0);metrics.revenue.innerHTML=(todayRevenue.error?"—":total.toLocaleString("ar-DZ"))+' <small>دج</small>';}
+ const host=$("#admin-recent-rides");if(!host)return;
+ if(recent.error){host.innerHTML='<tr><td colspan="6">تعذر تحميل الرحلات: '+esc(recent.error.message)+'</td></tr>';return;}
+ const rows=recent.data||[];
+ if(!rows.length){host.innerHTML='<tr><td colspan="6">لا توجد رحلات مسجلة بعد.</td></tr>';return;}
+ const ids=[...new Set(rows.flatMap(x=>[x.customer_id,x.driver_id]).filter(Boolean))];
+ const people=ids.length?await supabase.from("profiles").select("id,full_name").in("id",ids):{data:[]};
+ const names=new Map((people.data||[]).map(x=>[x.id,x.full_name||"—"]));
+ const labels={accepted:"مقبولة",driver_arriving:"السائق في الطريق",in_progress:"جارية",completed:"مكتملة",cancelled:"ملغاة",requested:"جديدة",searching:"بحث عن سائق",expired:"منتهية"};
+ host.innerHTML=rows.map(x=>{
+  const req=Array.isArray(x.ride_requests)?x.ride_requests[0]:x.ride_requests||{};
+  const status=x.status||"—";
+  const fare=x.final_fare_dzd==null?"—":Number(x.final_fare_dzd).toLocaleString("ar-DZ")+" دج";
+  return '<tr><td class="ride-id">#'+esc(String(x.id).slice(0,8))+'</td><td>'+esc(names.get(x.customer_id)||"—")+'</td><td>'+esc(names.get(x.driver_id)||"لم يُعيّن")+'</td><td>'+esc(req.destination_label||"—")+'</td><td>'+fare+'</td><td><span class="status-badge '+(status==="completed"?"complete":status==="cancelled"||status==="expired"?"cancelled":"progress")+'">'+(labels[status]||esc(status))+'</span></td></tr>';
+ }).join("");
+}
+async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);$PLACEHOLDERasync function loadAdminTools(){ensureAdminPanels();await Promise.all([loadAdminOverview(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);if(!adminOverviewTimer)adminOverviewTimer=setInterval(loadAdminOverview,30000);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
  const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
