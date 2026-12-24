@@ -27,6 +27,7 @@ async function refreshAccount(session){
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
+ if(profile.account_status!=="active"){notify(profile.account_status==="pending"?"حسابك بانتظار موافقة الإدارة.":"تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(true);setTimeout(initRouteMap,250);
  if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner()}
