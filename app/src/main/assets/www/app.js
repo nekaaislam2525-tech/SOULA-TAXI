@@ -69,6 +69,7 @@ $("#login-form").addEventListener("submit",async e=>{
  b.disabled=true;b.textContent="جارٍ التحقق من الحساب…";
  try{
   const v=Object.fromEntries(new FormData(f));
+  v.vehicle_photos=f.elements.vehicle_photos?.files||[];const v=Object.fromEntries(new FormData(f));
   if(!v.email?.trim()||!v.password)throw new Error("أدخل البريد الإلكتروني وكلمة المرور.");
   const {data,error}=await supabase.auth.signInWithPassword({email:v.email.trim().toLowerCase(),password:v.password});
   if(error)throw error;
@@ -157,15 +158,34 @@ async function setPresence(online){
 }
 let presenceTimer=setInterval(()=>{if(user)setPresence(true)},30000);
 window.addEventListener("pagehide",()=>{if(user)setPresence(false)});
+async function uploadPublicImages(files,bucket,maxFiles=5){
+ const selected=Array.from(files||[]).filter(f=>f&&f.size>0);if(selected.length>maxFiles)throw new Error("يمكن رفع "+maxFiles+" صور كحد أقصى.");
+ const paths=[];
+ for(const file of selected){
+  const ext=(file.name.split(".").pop()||"").toLowerCase(),map={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+  const mime=["image/jpeg","image/png","image/webp"].includes((file.type||"").toLowerCase())?file.type.toLowerCase():map[ext];
+  if(!mime)throw new Error("الصورة يجب أن تكون JPG أو PNG أو WEBP.");
+  if(file.size>8*1024*1024)throw new Error("حجم كل صورة يجب ألا يتجاوز 8 ميغابايت.");
+  const safeExt=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
+  const objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+safeExt;
+  const up=await supabase.storage.from(bucket).upload(objectPath,file,{upsert:false,contentType:mime,cacheControl:"3600"});
+  if(up.error){if(paths.length)await supabase.storage.from(bucket).remove(paths);throw up.error;}paths.push(objectPath);
+ }
+ return paths;
+}
+function publicImageUrl(bucket,path){return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;}
 async function applyDriver(v){
  if(!v.license_number?.trim()||!v.make?.trim()||!v.model?.trim()||!v.plate_number?.trim())return "أكمل معلومات الرخصة والسيارة.";
+ let photoPaths=[];try{photoPaths=await uploadPublicImages(v.vehicle_photos,"soula-vehicle-photos",5);}catch(e){return "تعذر رفع صور المركبة: "+e.message}
  const existing=await supabase.from("driver_profiles").select("user_id").eq("user_id",user.id).maybeSingle();
  if(!existing.data){const r=await supabase.from("driver_profiles").insert({user_id:user.id,license_number:v.license_number.trim(),license_expiry:v.license_expiry||null,national_id_last4:v.national_id_last4||null});if(r.error)return "تعذر حفظ طلب السائق: "+r.error.message}
  const existingVehicle=await supabase.from("vehicles").select("id").eq("driver_id",user.id).maybeSingle();
- if(!existingVehicle.data){const r=await supabase.from("vehicles").insert({driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null});if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
+ const payload={driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null,photo_paths:photoPaths};
+ if(existingVehicle.data){const u=await supabase.from("vehicles").update(payload).eq("id",existingVehicle.data.id).eq("verification_status","pending");if(u.error)return "حُفظ طلب السائق لكن تعذر تحديث المركبة: "+u.error.message}
+ else{const r=await supabase.from("vehicles").insert(payload);if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
 }
-$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
+$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));values.vehicle_photos=e.currentTarget.elements.vehicle_photos?.files||[];const values=Object.fromEntries(new FormData(e.currentTarget));const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
 $("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").innerHTML=({standard:800,comfort:1200,family:1500}[vehicle]).toLocaleString("ar-DZ")+" <small>دج</small>"}));
 $$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
