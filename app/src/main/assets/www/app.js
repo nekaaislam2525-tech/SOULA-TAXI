@@ -47,7 +47,7 @@ $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 $("[data-close-auth]")(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 auth.addEventListener("click",e=>{if(e.target===auth&&user)auth.close()});
-$ $("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
+$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
 const driverSignupFields=$("#driver-signup-fields");
 function syncDriverSignupFields(){
