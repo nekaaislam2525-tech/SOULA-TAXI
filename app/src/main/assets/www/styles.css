@@ -413,3 +413,19 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .developer-footer p{margin:3px 0;font-size:13px}
 .developer-footer strong{color:#0d443c}
 .developer-footer small{display:block;margin-top:8px;font-size:11px}
+
+
+/* Real customer trip history */
+.history-card{margin-top:22px;padding:20px 22px}
+.history-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.history-heading h2{margin:0;font-size:17px;color:#233c32}
+.history-empty{margin:0;padding:16px;color:#7c8c83;font-size:12px;text-align:center;background:#f7faf7;border-radius:10px}
+.history-row{padding:13px 2px;border-top:1px solid #edf1ed}
+.history-route{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;color:#31463c}
+.history-route span{color:#91a48f}
+.history-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;color:#87948d;font-size:10px}
+.history-meta strong{color:#234b3d;font-size:11px}
+.history-status{padding:4px 8px;border-radius:20px;background:#eef5e9;color:#53734e;font-weight:700}
+.history-status.is-done{background:#e7f5ed;color:#27734c}
+.history-status.is-closed{background:#f3eeee;color:#916b6b}
+@media(max-width:680px){.history-card{padding:16px}.history-meta{align-items:flex-start}.history-route{font-size:11px}}
