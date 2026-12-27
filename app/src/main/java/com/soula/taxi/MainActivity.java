@@ -32,9 +32,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     Uri uri = Uri.parse(url);
-                    if ("https".equalsIgnoreCase(uri.getScheme()) &&
-                        "github.com".equalsIgnoreCase(uri.getHost())) {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    if (uri != null && uri.getHost() != null &&
+                        ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
                     }
                 } catch (Exception ignored) { }
             });
@@ -53,6 +54,17 @@ public class MainActivity extends Activity {
         webView.getSettings().setGeolocationEnabled(true);
         webView.addJavascriptInterface(new SoulaNativeBridge(), "SoulaNative");
         webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme();
+                if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
+                    String host = uri.getHost();
+                    if (host != null && host.equalsIgnoreCase("appassets.androidplatform.net")) return false;
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
+                    return true;
+                }
+                return !"file".equalsIgnoreCase(scheme) && !"javascript".equalsIgnoreCase(scheme);
+            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
