@@ -749,7 +749,7 @@ async function loadAdBanner(){
  if(a.media_type==="video"){media.controls=true;media.muted=true;media.playsInline=true;media.preload="metadata";}
  media.onerror=()=>{slot.classList.add("ad-media-error");media.remove();const fallback=document.createElement("p");fallback.textContent="تعذر تحميل صورة الإعلان. يرجى مراجعة ملف الإعلان من لوحة الإدارة.";slot.append(fallback);};
  const body=document.createElement("div");body.className="soula-ad-content";body.append(label,title);
- if(a.target_url){try{const url=new URL(a.target_url,location.href);if(["https:","http:"].includes(url.protocol)){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.className="soula-ad-link";link.append(media);body.append(link);}else body.append(media);}catch(_){body.append(media);}}
+ if(a.target_url){try{const url=new URL(a.target_url,location.href);if(["https:","http:"].includes(url.protocol)){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.className="soula-ad-link";link.addEventListener("click",e=>{e.preventDefault();if(window.SoulaNative?.openExternal)window.SoulaNative.openExternal(url.href);else window.open(url.href,"_blank","noopener");});link.append(media);body.append(link);}else body.append(media);}catch(_){body.append(media);}}
  else body.append(media);
  slot.append(body);
 }
