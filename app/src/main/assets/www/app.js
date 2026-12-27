@@ -388,8 +388,12 @@ async function loadDriverStats(){
   supabase.from("ride_ratings").select("score").eq("driver_id",user.id)
  ]);
  if(r.error){host.innerHTML='<div class="earnings-label"><span>ملخص نشاطك</span></div><p>تعذر تحميل الإحصائيات حالياً.</p>';return;}
- const scores=ratingRows.data||[],average=scores.length?scores.reduce((sum,x)=>sum+Number(x.score||0),0)/scores.length:Number(driver?.rating||5);
+ const scores=ratingRows.data||[],average=scores.length?scores.reduce((sum,x)=>sum+Number(x.score||0),0)/scores.length:Number(driver?.rating||0);
  const rows=r.data||[],start=new Date();start.setHours(0,0,0,0);
+ const totalTrips=Number(driver?.completed_trips||rows.length);
+ const totalEl=$("#driver-total-trips"),ratingEl=$("#driver-rating");
+ if(totalEl)totalEl.textContent=totalTrips.toLocaleString("ar-DZ");
+ if(ratingEl)ratingEl.textContent=average?average.toFixed(2)+" / 5":"—";
  const today=rows.filter(x=>x.completed_at&&new Date(x.completed_at)>=start);
  const sum=list=>list.reduce((n,x)=>n+Number(x.final_fare_dzd||0),0);
  host.innerHTML='<div class="earnings-label"><span>أرباح الرحلات المكتملة اليوم</span><span class="earnings-symbol">دج</span></div><strong>'+sum(today).toLocaleString("ar-DZ")+' <small>دج</small></strong><div class="earnings-meta"><span>'+today.length+' رحلات اليوم</span><span>'+rows.length+' إجمالي الرحلات المكتملة</span></div><div class="earnings-progress"><span style="width:'+Math.min(100,rows.length?100:0)+'%"></span></div><small class="goal-label">التقييم الحالي: '+average.toFixed(2)+' / 5 · '+scores.length+' تقييماً</small>';
@@ -436,11 +440,13 @@ $("#online-toggle").addEventListener("click",async()=>{
 });
 function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=navigator.geolocation.watchPosition(async p=>{if(!user||!driver?.is_online)return;const c=p.coords;const r=await supabase.from("driver_locations").upsert({driver_id:user.id,latitude:c.latitude,longitude:c.longitude,heading:c.heading,updated_at:new Date().toISOString()});if(r.error)console.warn(r.error.message)},e=>notify("تعذر تحديث موقع السائق: "+e.message),{enableHighAccuracy:true,maximumAge:8000,timeout:15000})}
 function stopTracking(){if(watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;if(poll)clearInterval(poll);poll=null}
-$("#more-cars").addEventListener("click",()=>notify("اختر فئة السيارة من القائمة."));
-$$("[data-review]").forEach(b=>b.addEventListener("click",()=>notify("مراجعة السائق تتطلب حساب إدارة معتمدًا.")));
+$("#more-cars").addEventListener("click",()=>{$(".vehicle-list")?.scrollIntoView({behavior:"smooth",block:"center"});$(".vehicle-option")?.focus();});
+$("[data-review]").forEach(b=>b.addEventListener("click",()=>{if(profile?.account_role!=="admin")return notify("هذه الخاصية للإدارة فقط.");loadDriverApprovalQueue();$("#soula-driver-approvals")?.scrollIntoView({behavior:"smooth"});}));
 
 /* SOULA TAXI v0.3 service improvements */
 let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
+$(".map-expand")?.addEventListener("click",()=>{const card=$(".map-card");card?.classList.toggle("map-card-expanded");$(".map-expand").setAttribute("aria-pressed",String(card?.classList.contains("map-card-expanded")));card?.scrollIntoView({behavior:"smooth",block:"center"});});
+$(".map-zoom button").forEach(b=>b.addEventListener("click",()=>{const art=b.closest(".map-art");const svg=art?.querySelector(".map-lines");if(!svg)return;let scale=Number(art.dataset.zoom||1);scale=Math.max(.8,Math.min(1.8,scale+(b.textContent.trim()==="+"?.1:-.1)));art.dataset.zoom=String(scale);svg.style.transform="scale("+scale+")";svg.style.transformOrigin="center";}));
 let liveRideMap=null,liveDriverMarker=null,liveDestinationMarker=null,liveRouteLine=null,liveRidePoll=null,liveRideBusy=false;
 function initRouteMap(){
  const el=$("#route-map");if(!el||!window.L||routeMap)return;
@@ -599,6 +605,7 @@ async function loadDriverSubscription(){
  };
  history.innerHTML="<h3>آخر طلبات التسديد</h3>"+(requests.data||[]).map(x=>'<div class="offer-row"><span>'+esc(x.plan_code)+' · '+Number(x.amount_dzd).toLocaleString("ar-DZ")+' دج</span><b>'+({pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"}[x.status]||x.status)+'</b></div>').join("");
 }
+let adminShowAllRides=false;
 async function loadAdminOverview(){
  const metrics={rides:$('[data-admin-metric="rides"]'),drivers:$('[data-admin-metric="drivers"]'),revenue:$('[data-admin-metric="revenue"]'),active:$('[data-admin-metric="active"]')};
  if(!user||profile?.account_role!=="admin")return;
@@ -608,7 +615,7 @@ async function loadAdminOverview(){
   supabase.from("driver_profiles").select("user_id",{count:"exact",head:true}).eq("verification_status","approved").eq("is_online",true),
   supabase.from("rides").select("id",{count:"exact",head:true}).in("status",["accepted","driver_arriving","in_progress"]),
   supabase.from("rides").select("final_fare_dzd").eq("status","completed").gte("completed_at",start.toISOString()),
-  supabase.from("rides").select("id,status,final_fare_dzd,created_at,customer_id,driver_id,ride_requests(pickup_label,destination_label)").order("created_at",{ascending:false}).limit(8)
+  supabase.from("rides").select("id,status,final_fare_dzd,created_at,customer_id,driver_id,ride_requests(pickup_label,destination_label)").order("created_at",{ascending:false}).limit(adminShowAllRides?50:8)
  ]);
  if(metrics.rides)metrics.rides.textContent=allRides.error?"—":Number(allRides.count||0).toLocaleString("ar-DZ");
  if(metrics.drivers)metrics.drivers.textContent=onlineDrivers.error?"—":Number(onlineDrivers.count||0).toLocaleString("ar-DZ");
@@ -629,6 +636,12 @@ async function loadAdminOverview(){
   return '<tr><td class="ride-id">#'+esc(String(x.id).slice(0,8))+'</td><td>'+esc(names.get(x.customer_id)||"—")+'</td><td>'+esc(names.get(x.driver_id)||"لم يُعيّن")+'</td><td>'+esc(req.destination_label||"—")+'</td><td>'+fare+'</td><td><span class="status-badge '+(status==="completed"?"complete":status==="cancelled"||status==="expired"?"cancelled":"progress")+'">'+(labels[status]||esc(status))+'</span></td></tr>';
  }).join("");
 }
+$("#admin-show-all-rides")?.addEventListener("click",async()=>{
+ adminShowAllRides=!adminShowAllRides;
+ const b=$("#admin-show-all-rides");
+ b.innerHTML=adminShowAllRides?"عرض آخر 8 رحلات <span>←</span>":"عرض كل الرحلات <span>←</span>";
+ await loadAdminOverview();
+});
 async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadAdminOverview(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);if(!adminOverviewTimer)adminOverviewTimer=setInterval(loadAdminOverview,30000);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
