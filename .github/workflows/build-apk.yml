@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -67,10 +67,24 @@ jobs:
           test -s "$APK"
           $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner verify --verbose "$APK"
 
+      - name: Publish APK release for in-app updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d "'" -f2)
+          TAG="v${VERSION}"
+          RELEASE_APK="SOULA-TAXI-PRO-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "${RELEASE_APK}"
+          if ! gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "SOULA TAXI ${VERSION}" --notes "إصدار SOULA TAXI الرسمي."
+          fi
+          gh release upload "${TAG}" "${RELEASE_APK}" --repo "${GITHUB_REPOSITORY}" --clobber
+
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: SOULA-TAXI-PRO-1.1.4-signed
+          name: SOULA-TAXI-PRO-1.1.5-signed
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
