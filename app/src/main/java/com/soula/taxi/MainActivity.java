@@ -2,6 +2,15 @@ package com.soula.taxi;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.database.Cursor;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.content.Intent;
 import android.content.ClipData;
 import android.content.pm.PackageManager;
@@ -25,8 +34,16 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
     private ValueCallback<Uri[]> filePathCallback;
+    private long updateDownloadId = -1;
+    private String pendingUpdateUrl;
+    private BroadcastReceiver updateReceiver;
 
     public class SoulaNativeBridge {
+        @JavascriptInterface
+        public void downloadAndInstall(String url) {
+            runOnUiThread(() -> startUpdateDownload(url));
+        }
+
         @JavascriptInterface
         public void openExternal(String url) {
             runOnUiThread(() -> {
@@ -107,7 +124,85 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        updateReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (completedId != updateDownloadId) return;
+                DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(completedId))) {
+                    if (cursor != null && cursor.moveToFirst() &&
+                        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL) {
+                        Uri apkUri = manager.getUriForDownloadedFile(completedId);
+                        if (apkUri == null) {
+                            Toast.makeText(MainActivity.this, "تعذر فتح ملف التحديث.", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(install);
+                    } else {
+                        Toast.makeText(MainActivity.this, "فشل تنزيل التحديث. حاول مرة أخرى.", Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر بدء تثبيت التحديث: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }
+        };
+        IntentFilter updateFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(updateReceiver, updateFilter);
+        }
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+    }
+
+
+    private void startUpdateDownload(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            String path = uri.getPath();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) ||
+                !"github.com".equalsIgnoreCase(uri.getHost()) ||
+                path == null || !path.startsWith("/nekaaislam2525-tech/SOULA-TAXI/releases/download/") ||
+                !path.toLowerCase().endsWith(".apk")) {
+                Toast.makeText(this, "رابط تحديث غير موثوق.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                pendingUpdateUrl = url;
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+                startActivity(settings);
+                Toast.makeText(this, "اسمح للتطبيق بتثبيت التحديثات، ثم سيبدأ التنزيل.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            pendingUpdateUrl = null;
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            DownloadManager.Request request = new DownloadManager.Request(uri);
+            request.setTitle("تحديث SOULA TAXI");
+            request.setDescription("جارٍ تنزيل النسخة الجديدة...");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "soula-taxi-update.apk");
+            updateDownloadId = manager.enqueue(request);
+            Toast.makeText(this, "بدأ تنزيل التحديث. ستظهر نافذة تثبيت Android عند اكتماله.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر تنزيل التحديث: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendingUpdateUrl != null &&
+            (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
+            String url = pendingUpdateUrl;
+            pendingUpdateUrl = null;
+            startUpdateDownload(url);
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -151,6 +246,10 @@ public class MainActivity extends Activity {
             geoCallback.invoke(geoOrigin, false, false);
             geoCallback = null;
             geoOrigin = null;
+        }
+        if (updateReceiver != null) {
+            try { unregisterReceiver(updateReceiver); } catch (Exception ignored) { }
+            updateReceiver = null;
         }
         if (webView != null) {
             webView.stopLoading();
