@@ -115,6 +115,7 @@ $("#signup-form").addEventListener("submit",async e=>{
   const identityError=await uploadIdentityDocument(v.identity_document,v.document_type||"national_id");if(identityError)throw new Error(identityError);
   if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إنشاء الحساب وإرسال طلب السائق للمراجعة.");}
   else notify("تم إنشاء حساب الراكب. تم تفعيل الحساب آلياً بعد تأكيد البريد والتحقق من البيانات، وتبقى وثيقة الهوية مطلوبة قبل أول رحلة.");
+  await ensureIdentityWidget();
   auth.close();
  }catch(err){
   const msg=err?.message||"تعذر إنشاء الحساب.";
@@ -191,7 +192,7 @@ async function applyDriver(v){
  else{const r=await supabase.from("vehicles").insert(payload);if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
 }
-$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));values.vehicle_photos=e.currentTarget.elements.vehicle_photos?.files||[];const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");});
+$("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));values.vehicle_photos=e.currentTarget.elements.vehicle_photos?.files||[];const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");await ensureIdentityWidget();});
 $("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").textContent="يحسب حسب المسافة"}));
 $$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
@@ -731,7 +732,7 @@ async function loadAdminAds(){
 }
 async function loadAdBanner(){
  const slot=$("#soula-ad-slot");if(!slot)return;
- const r=await supabase.from("app_advertisements").select("id,title,media_type,media_path,target_url").eq("is_active",true).or("starts_at.is.null,starts_at.lte."+new Date().toISOString()).or("ends_at.is.null,ends_at.gte."+new Date().toISOString()).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(1);
+ const r=await supabase.from("app_advertisements").select("id,title,media_type,media_path,target_url").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(1);
  if(r.error){console.warn("Ad banner:",r.error.message);slot.hidden=true;return;}
  if(!r.data?.length){slot.hidden=true;slot.innerHTML="";return;}
  const a=r.data[0];slot.hidden=false;slot.innerHTML="";
