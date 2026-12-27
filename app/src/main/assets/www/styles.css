@@ -509,3 +509,15 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 #auth-account-state form label{display:grid;gap:6px;font-size:12px}
 #auth-account-state form input,#auth-account-state form select{width:100%;min-height:42px;padding:9px;border:1px solid #e0e8e1;border-radius:10px;background:#fff}
 @media(max-width:600px){.account-completion-alert{align-items:stretch;flex-direction:column;gap:9px;padding:12px}.account-completion-alert button{width:100%}.soula-ad-media{max-height:150px}}
+
+/* Advertisement administration */
+.ad-admin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line,#e6ece7)}
+.ad-admin-info{display:grid;gap:4px;min-width:130px;flex:1}
+.ad-admin-info small,.ad-edit-form small{font-size:11px;color:var(--muted,#718078)}
+.ad-admin-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ad-edit-form{display:grid;gap:10px;width:100%;padding:12px;background:#f7faf7;border:1px solid #dfe9e1;border-radius:12px}
+.ad-edit-form label{display:grid;gap:6px;font-size:12px;font-weight:800}
+.ad-edit-form input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #d9e4db;border-radius:9px;background:#fff;color:#17231b}
+.ad-edit-form input[type=file]{padding:8px}
+.danger-text{color:#b42323!important}
+@media(max-width:600px){.ad-admin-row{align-items:stretch;flex-direction:column}.ad-admin-actions{width:100%}.ad-admin-actions button{flex:1;min-height:38px}.ad-edit-form .ad-admin-actions{flex-direction:column}.ad-edit-form .ad-admin-actions button{width:100%}}
