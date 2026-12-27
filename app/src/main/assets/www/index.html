@@ -29,7 +29,7 @@
         </nav>
 
         <button class="profile-button" id="profile-button" type="button" aria-label="الملف الشخصي">
-          <span class="avatar">س</span><span class="profile-name">سارة بن صالح</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          <span class="avatar">س</span><span class="profile-name">حسابي</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
         </button>
       </header>
       <section id="account-completion-alert" class="account-completion-alert" hidden role="alert" aria-live="polite">
@@ -79,10 +79,11 @@
                 <div class="section-row payment-heading"><div><span class="section-kicker">الدفع</span><h3>كيف تحب تدفع؟</h3></div><span class="payment-safe">دفع آمن <span>✓</span></span></div>
                 <div class="payment-options" role="group" aria-label="طريقة الدفع">
                   <button class="payment-option selected" type="button" data-payment="cash" aria-pressed="true"><span class="payment-icon cash-icon">دج</span><span>نقدًا</span></button>
-                  <button class="payment-option" type="button" data-payment="baridimob" aria-pressed="false"><span class="payment-icon baridi-icon">ب</span><span>بريدي موب</span></button>
-                  <button class="payment-option" type="button" data-payment="card" aria-pressed="false"><span class="payment-icon card-icon">▰</span><span>بطاقة</span></button>
-                  <button class="payment-option" type="button" data-payment="wallet" aria-pressed="false"><span class="payment-icon wallet-icon">◈</span><span>محفظة</span></button>
+                  <button class="payment-option" type="button" data-payment="baridimob" aria-pressed="false"><span class="payment-icon baridi-icon">ب</span><span>بريدي موب يدوي</span></button>
+                  <button class="payment-option" type="button" data-payment="card" aria-pressed="false" disabled title="غير متاح حالياً"><span class="payment-icon card-icon">▰</span><span>بطاقة قريباً</span></button>
+                  <button class="payment-option" type="button" data-payment="wallet" aria-pressed="false" disabled title="غير متاح حالياً"><span class="payment-icon wallet-icon">◈</span><span>محفظة قريباً</span></button>
                 </div>
+                <p class="fine-print payment-note">بريدي موب حالياً تحويل يدوي بين الطرفين، وليس دفعاً إلكترونياً داخل التطبيق. لا تؤكد الدفع إلا بعد التحقق من التحويل.</p>
 
                 <div class="pricing-choice">
                   <span class="section-kicker">طريقة تحديد السعر</span>
@@ -122,7 +123,7 @@
                 <div class="map-zoom"><button type="button" aria-label="تكبير">+</button><button type="button" aria-label="تصغير">−</button></div>
                 <div class="map-attribution">خريطة توضيحية</div>
               </div>
-              <div class="map-bottom"><div class="driver-avatars"><span>م</span><span>ي</span><span>ع</span><i>+8</i></div><div class="map-bottom-copy"><strong>12 سائقًا قريبًا منك</strong><small>متوسط الوصول خلال 4 دقائق</small></div><span class="availability-dot"></span></div>
+              <div class="map-bottom"><div class="map-bottom-copy"><strong>السائقون المتاحون</strong><small>تظهر حالة السائقين بعد تحديد موقعك وإرسال الطلب</small></div><span class="availability-dot"></span></div>
             </section>
           </div>
 
@@ -137,7 +138,7 @@
             <div id="customer-live-map" class="customer-live-map" role="img" aria-label="خريطة موقع السائق أثناء الرحلة"></div>
             <div class="live-ride-foot"><span id="live-driver-updated">بانتظار موقع السائق…</span><span id="live-driver-distance"></span></div>
           </section>
-          <div class="trust-strip"><div><span class="trust-icon">✦</span><span><strong>سائقون موثوقون</strong><small>كل سائق تم التحقق منه</small></span></div><div><span class="trust-icon">◉</span><span><strong>تتبّع مباشر</strong><small>تابع رحلتك لحظة بلحظة</small></span></div><div><span class="trust-icon">♡</span><span><strong>دعم متواصل</strong><small>نحن هنا لمساعدتك دائمًا</small></span></div></div>
+          <div class="trust-strip"><div><span class="trust-icon">✦</span><span><strong>سائقون معتمدون</strong><small>تتم مراجعة طلبات السائقين قبل التفعيل</small></span></div><div><span class="trust-icon">◉</span><span><strong>تتبّع مباشر</strong><small>تابع رحلتك لحظة بلحظة</small></span></div><div><span class="trust-icon">♡</span><span><strong>دعم متواصل</strong><small>نحن هنا لمساعدتك دائمًا</small></span></div></div>
         </section>
 
         <section class="view-panel driver-view" data-panel="driver" hidden>
