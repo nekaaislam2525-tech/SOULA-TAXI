@@ -5,6 +5,8 @@ const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
+function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
+function closeSoulaDialog(dialog){if(typeof dialog.close==="function"&&dialog.open){dialog.close();}else{dialog.removeAttribute("open");dialog.classList.remove("soula-dialog-fallback");document.body.classList.remove("soula-dialog-open");}}
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
 function panel(v){$$(".role-button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$$(".view-panel").forEach(p=>{p.hidden=p.dataset.panel!==v;p.classList.toggle("active",p.dataset.panel===v)});window.scrollTo({top:0,behavior:"smooth"})}
 function authMode(v){$$("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===v));$("#login-form").hidden=v!=="login";$("#signup-form").hidden=v!=="signup";$("#auth-title").textContent=v==="login"?"مرحبًا بعودتك":"أنشئ حسابك"}
@@ -13,7 +15,7 @@ function openAuth(v="login"){
   $("#login-form").hidden=true;$("#signup-form").hidden=true;$(".auth-tabs").hidden=true;
   $("#driver-application-form").hidden=profile?.account_role==="driver"||!!driver;
  }else authMode(v);
- if(!auth.open)auth.showModal();
+ if(!auth.open)showSoulaDialog(auth);
 }
 function updateAccountUI(){
  const name=profile?.full_name||user?.email||"تسجيل الدخول";
@@ -74,7 +76,7 @@ supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.account_role!=="admin")ensureIdentityWidget();});
 $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
-auth.addEventListener("click",e=>{if(e.target===auth&&user)auth.close()});
+auth.addEventListener("click",e=>{if(e.target===auth&&user)closeSoulaDialog(auth)});
 $$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
 const driverSignupFields=$("#driver-signup-fields");
@@ -285,7 +287,7 @@ $("#ride-form").addEventListener("submit",async e=>{
    :"تم تسجيل طلبك. نبحث عن سائق متاح قريب منك.";
   $("#offers-list").hidden=pricingMode!=="negotiable";
   $("#offers-list").innerHTML="";
-  rideDialog.showModal();
+  showSoulaDialog(rideDialog);
   if(pricingMode==="negotiable")startOfferPolling();
   notify("تم إرسال طلب الرحلة.");
  }catch(err){
@@ -299,7 +301,7 @@ $("#ride-form").addEventListener("submit",async e=>{
   b.innerHTML='اطلب سيارة <span class="button-arrow">←</span>';
  }
 });
-$$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{rideDialog.close();stopOfferPolling()}));
+$$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{closeSoulaDialog(rideDialog);stopOfferPolling()}));
 rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){rideDialog.close();stopOfferPolling()}});
 
 function stopOfferPolling(){if(offerPoll)clearInterval(offerPoll);offerPoll=null}
