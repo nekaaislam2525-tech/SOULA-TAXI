@@ -480,3 +480,10 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 @media(max-width:560px){.ride-rating-form{align-items:stretch;flex-direction:column}.ride-rating-form label{justify-content:space-between}.ride-rating-form select,.ride-rating-form input,.ride-rating-form button{width:100%}}
 
 .cancel-ride-button{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:9px 14px;border:1px solid #e6b9b9;border-radius:9px;background:#fff7f7;color:#a32f2f;font:inherit;font-size:12px;font-weight:700}.cancel-ride-button:disabled{opacity:.55}
+
+
+/* Functional map expansion and zoom controls */
+.map-card-expanded{position:relative;z-index:8;grid-column:1/-1;min-height:620px}
+.map-card-expanded #route-map{height:620px}
+.map-art .map-lines{transition:transform .18s ease}
+@media(max-width:600px){.map-card-expanded #route-map{height:72vh;min-height:440px}}
