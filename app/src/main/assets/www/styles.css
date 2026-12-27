@@ -487,3 +487,25 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .map-card-expanded #route-map{height:620px}
 .map-art .map-lines{transition:transform .18s ease}
 @media(max-width:600px){.map-card-expanded #route-map{height:72vh;min-height:440px}}
+
+
+/* Fixed top advertisement banner and account completion alerts */
+.soula-ad-banner{display:block;margin:12px 0 18px;border:1px solid #dce9df;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(7,63,54,.07)}
+.soula-ad-banner[hidden],.account-completion-alert[hidden]{display:none!important}
+.soula-ad-content{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px}
+.soula-ad-label{position:absolute;top:18px;inset-inline-start:18px;z-index:2;padding:5px 10px;border-radius:30px;background:#0d443c;color:#fff;font-size:11px;font-weight:900}
+.soula-ad-title{display:block;padding:2px 5px;color:#174a3c;font-size:14px;font-weight:900}
+.soula-ad-media{display:block;width:100%;max-height:190px;min-height:70px;object-fit:cover;border-radius:12px;background:#f2f6f2}
+.soula-ad-link{display:block}
+.ad-media-error{border-color:#e7bcbc;background:#fff8f8;color:#9c3030}
+.account-completion-alert{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0;padding:13px 16px;border:1px solid #efb8b8;border-inline-start:5px solid #c62828;border-radius:14px;background:#fff1f1;color:#8d2020;box-shadow:0 6px 18px rgba(150,30,30,.07)}
+.account-completion-alert[data-level="warning"]{border-color:#f0d59a;border-inline-start-color:#c58b16;background:#fff9e9;color:#80590e}
+.account-alert-copy{min-width:0}
+.account-alert-copy strong{display:block;font-size:14px;font-weight:900}
+.account-alert-copy p{margin:4px 0 0;font-size:12px;line-height:1.65}
+.account-completion-alert button{flex:0 0 auto;border:0;border-radius:10px;padding:10px 13px;background:#b42323;color:#fff;font-weight:900;font-size:12px}
+.account-completion-alert[data-level="warning"] button{background:#a66d08}
+#auth-account-state form{display:grid;gap:10px;margin-top:12px}
+#auth-account-state form label{display:grid;gap:6px;font-size:12px}
+#auth-account-state form input,#auth-account-state form select{width:100%;min-height:42px;padding:9px;border:1px solid #e0e8e1;border-radius:10px;background:#fff}
+@media(max-width:600px){.account-completion-alert{align-items:stretch;flex-direction:column;gap:9px;padding:12px}.account-completion-alert button{width:100%}.soula-ad-media{max-height:150px}}
