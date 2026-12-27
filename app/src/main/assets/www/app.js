@@ -8,7 +8,13 @@ const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",f
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
 function panel(v){$$(".role-button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$$(".view-panel").forEach(p=>{p.hidden=p.dataset.panel!==v;p.classList.toggle("active",p.dataset.panel===v)});window.scrollTo({top:0,behavior:"smooth"})}
 function authMode(v){$$("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===v));$("#login-form").hidden=v!=="login";$("#signup-form").hidden=v!=="signup";$("#auth-title").textContent=v==="login"?"مرحبًا بعودتك":"أنشئ حسابك"}
-function openAuth(v="login"){authMode(v);if(!auth.open)auth.showModal()}
+function openAuth(v="login"){
+ if(user){
+  $("#login-form").hidden=true;$("#signup-form").hidden=true;$(".auth-tabs").hidden=true;
+  $("#driver-application-form").hidden=profile?.account_role==="driver"||!!driver;
+ }else authMode(v);
+ if(!auth.open)auth.showModal();
+}
 function updateAccountUI(){
  const name=profile?.full_name||user?.email||"تسجيل الدخول";
  $("#profile-button .profile-name").textContent=name;$("#profile-button .avatar").textContent=name.charAt(0)||"؟";
