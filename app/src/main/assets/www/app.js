@@ -22,7 +22,7 @@ function updateAccountUI(){
 async function refreshAccount(session){
  user=session?.user||null;
  $(".app-shell").hidden=!user;
- if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(liveRidePoll)clearInterval(liveRidePoll);liveRidePoll=null;if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
+ if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(liveRidePoll)clearInterval(liveRidePoll);liveRidePoll=null;setAccountAlert(null,null,null);if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
  const activation=await supabase.rpc("activate_soula_customer_account");
  if(activation.error)console.warn("Customer auto activation:",activation.error.message);
  const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
@@ -32,9 +32,12 @@ async function refreshAccount(session){
  if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
  const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
- if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadAdBanner();await loadCustomerHistory();await loadCustomerLiveRide();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(async()=>{await loadCustomerHistory();await loadCustomerLiveRide()},12000)}
+ await loadAdBanner();
+ if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadCustomerHistory();await loadCustomerLiveRide();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(async()=>{await loadCustomerHistory();await loadCustomerLiveRide()},12000)}
 }
 
+let adRefreshTimer=null;
+if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
 const appUpdateButton=$("#app-update-button");
 appUpdateButton?.addEventListener("click",()=>{
  const url="https://github.com/nekaaislam2525-tech/SOULA-TAXI/actions/workflows/build-apk.yml";
@@ -504,17 +507,63 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)setPresence
 
 
 /* Admin verification, marketplace moderation, advertisements and truck-driver inbox */
+function setAccountAlert(level,title,message,actionLabel="مواصلة التسجيل"){
+ const box=$("#account-completion-alert");if(!box)return;
+ box.hidden=!title;box.dataset.level=level||"danger";
+ $("#account-alert-title").textContent=title||"";
+ $("#account-alert-message").textContent=message||"";
+ $("#account-alert-action").textContent=actionLabel;
+}
 async function ensureIdentityWidget(){
- if(!user)return;
+ if(!user||profile?.account_role==="admin")return;
  const host=$("#auth-account-state");if(!host)return;
- host.textContent="جارٍ فحص حالة وثيقة الهوية…";host.hidden=false;
- const r=await supabase.from("customer_identity_verifications").select("status,document_type").eq("user_id",user.id).maybeSingle();
- if(r.error){host.textContent="تعذر تحميل حالة الوثيقة: "+r.error.message;return;}
- if(r.data?.status==="approved"){host.textContent=profile?.account_status==="pending"?"تم التحقق من وثيقتك. حسابك بانتظار موافقة الإدارة قبل استخدام الخدمات.":"تم التحقق من وثيقتك. يمكنك استخدام خدمات SOULA TAXI.";return;}
- if(r.data?.status==="pending"){host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. وبعد اعتمادها ستراجع الإدارة تفعيل حسابك.</p>";return;}
- host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>اختر صورة واضحة لبطاقة التعريف أو رخصة السياقة. لا تظهر الصورة للسائقين، وتراجعها الإدارة فقط.</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الحالة: '+(r.data?.status==="rejected"?"مرفوضة — يمكنك إعادة الإرسال":"لم تُرسل بعد")+'</small>';
+ host.textContent="جارٍ فحص بيانات الحساب والهوية…";host.hidden=false;
+ const missingProfile=!profile?.full_name?.trim()||String(profile?.phone||"").replace(/\D/g,"").length<8;
+ if(missingProfile){
+  host.innerHTML='<strong>أكمل بياناتك الشخصية</strong><p>نحتاج الاسم الكامل ورقم هاتف صحيح حتى تتمكن من طلب الرحلات.</p><form id="profile-completion-form"><label>الاسم الكامل<input id="complete-full-name" maxlength="100" required></label><label>رقم الهاتف<input id="complete-phone" type="tel" maxlength="24" required></label><button class="primary-button" type="submit">حفظ البيانات</button></form>';
+  $("#complete-full-name").value=profile?.full_name||"";
+  $("#complete-phone").value=profile?.phone||"";
+  setAccountAlert("danger","أكمل بيانات حسابك","الاسم الكامل ورقم الهاتف مطلوبان لمتابعة التسجيل.","إكمال البيانات");
+  $("#profile-completion-form").addEventListener("submit",async e=>{
+   e.preventDefault();const b=e.currentTarget.querySelector("button"),fullName=$("#complete-full-name").value.trim(),phone=$("#complete-phone").value.trim();
+   if(fullName.length<2||phone.replace(/\D/g,"").length<8)return notify("أدخل الاسم الكامل ورقم هاتف صحيح.");
+   b.disabled=true;b.textContent="جارٍ الحفظ…";
+   const u=await supabase.from("profiles").update({full_name:fullName,phone}).eq("id",user.id).select("id,full_name,phone,account_role,account_status,preferred_language").maybeSingle();
+   b.disabled=false;b.textContent="حفظ البيانات";
+   if(u.error)return notify("تعذر حفظ البيانات: "+u.error.message);
+   if(!u.data)return notify("لم يتم حفظ البيانات. تحقق من رقم الهاتف أو تواصل مع الإدارة.");
+   profile=u.data;await supabase.rpc("activate_soula_customer_account");updateAccountUI();notify("تم حفظ بياناتك.");await ensureIdentityWidget();
+  });
+  return;
+ }
+ const r=await supabase.from("customer_identity_verifications").select("status,document_type,review_note").eq("user_id",user.id).maybeSingle();
+ if(r.error){
+  host.textContent="تعذر تحميل حالة الوثيقة: "+r.error.message;
+  setAccountAlert("danger","تعذر التحقق من الهوية","اضغط لمعاودة فتح الملف الشخصي ثم أعد المحاولة.");
+  return;
+ }
+ if(r.data?.status==="approved"){
+  host.innerHTML="<strong>تم التحقق من وثيقتك</strong><p>وثيقة الهوية معتمدة. يمكنك استخدام الخدمات المتاحة لحسابك.</p>";
+  if(profile?.account_status!=="active")setAccountAlert("warning","حسابك قيد التفعيل","تم استلام بياناتك، لكن الحساب لم يصبح نشطاً بعد. راجع حالة البريد أو تواصل مع الإدارة.","عرض الحالة");
+  else if(profile?.account_role==="driver"&&driver?.verification_status!=="approved")setAccountAlert("warning","طلب السائق قيد المراجعة","وثيقتك موجودة، لكن لا يمكنك استقبال الرحلات قبل اعتماد السائق والمركبة.","عرض الطلب");
+  else setAccountAlert(null,null,null);
+  return;
+ }
+ if(r.data?.status==="pending"){
+  host.innerHTML="<strong>وثيقتك قيد المراجعة</strong><p>وصلت الوثيقة إلى الإدارة. ستتلقى إمكانية استخدام الخدمة بعد اعتمادها.</p>";
+  setAccountAlert("warning","وثيقة الهوية قيد المراجعة","لا تحتاج إلى إعادة إرسالها. ستظهر لك الخدمات بعد اعتماد الوثيقة.","عرض الحالة");
+  return;
+ }
+ const rejected=r.data?.status==="rejected";
+ host.innerHTML='<strong>التحقق من الهوية مطلوب</strong><p>'+(rejected?"تم رفض الوثيقة. أرسل صورة جديدة وواضحة لإعادة المراجعة.":"أكمل التحقق من هويتك لمواصلة التسجيل وطلب الرحلات.")+'</p><form id="identity-self-form"><select id="identity-self-type"><option value="national_id">بطاقة التعريف الوطنية</option><option value="driver_license">رخصة السياقة</option></select><input id="identity-self-file" type="file" accept="image/jpeg,image/png,image/webp" required><button class="primary-button" type="submit">إرسال الوثيقة بأمان</button></form><small>الوثيقة خاصة ولا تظهر للسائقين؛ تراجعها الإدارة فقط.</small>';
+ setAccountAlert("danger",rejected?"أعد إرسال وثيقة الهوية":"أكمل توثيق هويتك",rejected?"الوثيقة المرسلة غير مقبولة. أرسل صورة جديدة.":"لم ترفع بطاقة الهوية بعد. أكمل التسجيل قبل طلب رحلة.","إكمال التوثيق");
  $("#identity-self-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,file=$("#identity-self-file").files[0],button=form.querySelector("button");button.disabled=true;button.textContent="جارٍ رفع الوثيقة…";const err=await uploadIdentityDocument(file,$("#identity-self-type").value);button.disabled=false;button.textContent="إرسال الوثيقة بأمان";if(err)return notify(err);notify("تم إرسال الوثيقة بنجاح وهي الآن قيد المراجعة.");form.reset();await ensureIdentityWidget();});
 }
+$("#account-alert-action")?.addEventListener("click",async()=>{
+ if(!user)return openAuth("login");
+ openAuth();await ensureIdentityWidget();
+ $("#auth-account-state")?.scrollIntoView({behavior:"smooth",block:"center"});
+});
 function ensureAdminPanels(){
  const admin=$('[data-panel="admin"]');if(!admin||$("#soula-admin-tools"))return;
  const wrap=document.createElement("section");wrap.id="soula-admin-tools";wrap.className="admin-content-grid";wrap.innerHTML='<section class="card admin-table-card"><div class="table-heading"><h2>التحقق من الهوية</h2><button class="text-button" id="refresh-identities">تحديث</button></div><div id="identity-queue">جارٍ التحميل…</div></section><aside class="admin-side"><section class="card pending-card"><h2>إضافة إعلان للتطبيق</h2><form id="admin-ad-form" class="service-form"><label>عنوان الإعلان<input id="admin-ad-title" required></label><label>صورة أو فيديو<input id="admin-ad-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" required></label><label>رابط اختياري<input id="admin-ad-url" type="url"></label><button class="primary-button" type="submit">نشر الإعلان</button></form><div id="admin-ad-list"></div></section><section class="card pending-card"><h2>إعلانات البيع والشراء</h2><div id="market-review-queue">جارٍ التحميل…</div></section></aside>';
@@ -673,20 +722,29 @@ async function publishAdminAd(e){
  const url=supabase.storage.from("soula-ad-media").getPublicUrl(path).data.publicUrl;
  const r=await supabase.from("app_advertisements").insert({title:$("#admin-ad-title").value.trim(),media_type:file.type.startsWith("video/")?"video":"image",media_path:url,target_url:$("#admin-ad-url").value.trim()||null,is_active:true,created_by:user.id});
  if(r.error)return notify("تم رفع الملف لكن تعذر تسجيل الإعلان: "+r.error.message);
- e.target.reset();notify("تم نشر الإعلان.");loadAdminAds();
+ e.target.reset();notify("تم نشر الإعلان وظهر في اللافتة العلوية.");await loadAdminAds();await loadAdBanner();
 }
 async function loadAdminAds(){
  const host=$("#admin-ad-list");if(!host)return;const r=await supabase.from("app_advertisements").select("id,title,is_active,media_type").order("created_at",{ascending:false}).limit(20);
  if(r.error){host.textContent=r.error.message;return;}host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row"><b>'+esc(a.title)+'</b><button class="offer-accept" data-ad-toggle="'+a.id+'" data-active="'+a.is_active+'">'+(a.is_active?"إيقاف":"تفعيل")+'</button></div>').join("");
- host.querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("app_advertisements").update({is_active:b.dataset.active!=="true"}).eq("id",b.dataset.adToggle);if(u.error)return notify(u.error.message);loadAdminAds();});
+ host.querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("app_advertisements").update({is_active:b.dataset.active!=="true"}).eq("id",b.dataset.adToggle);if(u.error)return notify(u.error.message);await loadAdminAds();await loadAdBanner();});
 }
 async function loadAdBanner(){
- const rider=$('[data-panel="rider"]');if(!rider)return;let slot=$("#soula-ad-slot");
- if(!slot){slot=document.createElement("section");slot.id="soula-ad-slot";slot.className="card";rider.insertBefore(slot,rider.children[1]||null);}
- const r=await supabase.from("app_advertisements").select("title,media_type,media_path,target_url").eq("is_active",true).order("sort_order").limit(1);
- if(r.error||!r.data?.length){slot.hidden=true;return;}const a=r.data[0];slot.hidden=false;slot.innerHTML="";
- const media=a.media_type==="video"?document.createElement("video"):document.createElement("img");media.src=a.media_path;if(a.media_type==="video"){media.controls=true;media.muted=true;media.playsInline=true;}media.alt=a.title;media.style.cssText="width:100%;max-height:180px;object-fit:cover;border-radius:12px";
- if(a.target_url){const link=document.createElement("a");link.href=a.target_url;link.target="_blank";link.rel="noopener";link.append(media);slot.append(link);}else slot.append(media);
+ const slot=$("#soula-ad-slot");if(!slot)return;
+ const r=await supabase.from("app_advertisements").select("id,title,media_type,media_path,target_url").eq("is_active",true).or("starts_at.is.null,starts_at.lte."+new Date().toISOString()).or("ends_at.is.null,ends_at.gte."+new Date().toISOString()).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(1);
+ if(r.error){console.warn("Ad banner:",r.error.message);slot.hidden=true;return;}
+ if(!r.data?.length){slot.hidden=true;slot.innerHTML="";return;}
+ const a=r.data[0];slot.hidden=false;slot.innerHTML="";
+ const label=document.createElement("span");label.className="soula-ad-label";label.textContent="إعلان";
+ const title=document.createElement("strong");title.className="soula-ad-title";title.textContent=a.title||"إعلان SOULA";
+ const media=a.media_type==="video"?document.createElement("video"):document.createElement("img");
+ media.src=a.media_path;media.alt=a.title||"إعلان";media.className="soula-ad-media";
+ if(a.media_type==="video"){media.controls=true;media.muted=true;media.playsInline=true;media.preload="metadata";}
+ media.onerror=()=>{slot.classList.add("ad-media-error");media.remove();const fallback=document.createElement("p");fallback.textContent="تعذر تحميل صورة الإعلان. يرجى مراجعة ملف الإعلان من لوحة الإدارة.";slot.append(fallback);};
+ const body=document.createElement("div");body.className="soula-ad-content";body.append(label,title);
+ if(a.target_url){try{const url=new URL(a.target_url,location.href);if(["https:","http:"].includes(url.protocol)){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.className="soula-ad-link";link.append(media);body.append(link);}else body.append(media);}catch(_){body.append(media);}}
+ else body.append(media);
+ slot.append(body);
 }
 async function loadMarketReview(){
  const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id,image_path").eq("status","pending").order("created_at").limit(20);
