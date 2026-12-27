@@ -521,3 +521,7 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .ad-edit-form input[type=file]{padding:8px}
 .danger-text{color:#b42323!important}
 @media(max-width:600px){.ad-admin-row{align-items:stretch;flex-direction:column}.ad-admin-actions{width:100%}.ad-admin-actions button{flex:1;min-height:38px}.ad-edit-form .ad-admin-actions{flex-direction:column}.ad-edit-form .ad-admin-actions button{width:100%}}
+
+/* Compatibility fallback for Android WebView builds without HTMLDialogElement.showModal */
+body.soula-dialog-open::before{content:"";position:fixed;inset:0;background:#082b25a8;z-index:999}
+.soula-dialog-fallback[open]{position:fixed;inset:0;margin:auto;z-index:1000;max-width:min(94vw,470px);max-height:88vh;overflow:auto}
