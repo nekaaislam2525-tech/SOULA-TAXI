@@ -44,14 +44,31 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
+const APP_VERSION = "1.1.5";
+function compareAppVersions(a,b){
+ const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
+ for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
+ return 0;
+}
 const appUpdateButton=$("#app-update-button");
-appUpdateButton?.addEventListener("click",()=>{
- const url="https://github.com/nekaaislam2525-tech/SOULA-TAXI/actions/workflows/build-apk.yml";
- notify("افتح صفحة البناء في GitHub ثم نزّل أحدث ملف SOULA-TAXI-Next الموقّع من Artifacts.");
- if(window.SoulaNative?.openExternal)window.SoulaNative.openExternal(url);
- else window.open(url,"_blank","noopener");
+appUpdateButton?.addEventListener("click",async()=>{
+ if(appUpdateButton.disabled)return;
+ const old=appUpdateButton.textContent;appUpdateButton.disabled=true;appUpdateButton.textContent="جارٍ التحقق…";
+ try{
+  const response=await fetch("https://api.github.com/repos/nekaaislam2525-tech/SOULA-TAXI/releases/latest",{headers:{Accept:"application/vnd.github+json"}});
+  if(!response.ok)throw new Error("تعذر الوصول إلى معلومات آخر إصدار.");
+  const release=await response.json(),remoteVersion=String(release.tag_name||"").replace(/^v/i,"");
+  if(!remoteVersion)throw new Error("لم يتم العثور على رقم الإصدار.");
+  if(compareAppVersions(remoteVersion,APP_VERSION)<=0){notify("تطبيقك محدث بالفعل — الإصدار "+APP_VERSION);return;}
+  const asset=(release.assets||[]).find(x=>x.name==="SOULA-TAXI-PRO-"+remoteVersion+".apk");
+  if(!asset?.browser_download_url)throw new Error("ملف APK للإصدار الجديد غير متوفر بعد.");
+  const ok=confirm("يتوفر تحديث SOULA TAXI "+remoteVersion+". هل تريد تنزيله وتثبيته؟\nسيطلب Android تأكيد التثبيت، ولن تُحذف بياناتك.");
+  if(!ok)return;
+  if(window.SoulaNative?.downloadAndInstall){window.SoulaNative.downloadAndInstall(asset.browser_download_url);notify("بدأ تجهيز التحديث. اتبع نافذة Android عند ظهورها.");}
+  else{window.open(asset.browser_download_url,"_blank","noopener");}
+ }catch(e){notify(e.message||"تعذر التحقق من التحديث.");}
+ finally{appUpdateButton.disabled=false;appUpdateButton.textContent=old;}
 });
-
 supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
 supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.account_role!=="admin")ensureIdentityWidget();});
