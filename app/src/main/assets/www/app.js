@@ -46,7 +46,7 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
-const APP_VERSION = "1.1.6";
+const APP_VERSION = "1.1.7";
 function compareAppVersions(a,b){
  const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
  for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
