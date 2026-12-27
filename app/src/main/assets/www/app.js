@@ -740,18 +740,58 @@ async function reviewIdentity(id,status){
  notify(status==="approved"?"تم اعتماد وثيقة الهوية.":"تم رفض الوثيقة.");loadIdentityQueue();
 }
 async function publishAdminAd(e){
- e.preventDefault();const file=$("#admin-ad-file").files[0];if(!file)return notify("اختر صورة أو فيديو للإعلان.");
+ e.preventDefault();const title=$("#admin-ad-title").value.trim();const file=$("#admin-ad-file").files[0];
+ if(!title)return notify("أدخل عنوان الإعلان.");if(!file)return notify("اختر صورة أو فيديو للإعلان.");
+ if(file.size>10*1024*1024)return notify("حجم الملف يتجاوز 10 ميغابايت.");
  const ext=file.name.split(".").pop().toLowerCase(),path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
  const up=await supabase.storage.from("soula-ad-media").upload(path,file,{upsert:false,contentType:file.type});if(up.error)return notify("تعذر رفع الإعلان: "+up.error.message);
  const url=supabase.storage.from("soula-ad-media").getPublicUrl(path).data.publicUrl;
- const r=await supabase.from("app_advertisements").insert({title:$("#admin-ad-title").value.trim(),media_type:file.type.startsWith("video/")?"video":"image",media_path:url,target_url:$("#admin-ad-url").value.trim()||null,is_active:true,created_by:user.id});
- if(r.error)return notify("تم رفع الملف لكن تعذر تسجيل الإعلان: "+r.error.message);
- e.target.reset();notify("تم نشر الإعلان وظهر في اللافتة العلوية.");await loadAdminAds();await loadAdBanner();
+ const r=await supabase.from("app_advertisements").insert({title,media_type:file.type.startsWith("video/")?"video":"image",media_path:url,target_url:$("#admin-ad-url").value.trim()||null,is_active:true,created_by:user.id});
+ if(r.error){await supabase.storage.from("soula-ad-media").remove([path]);return notify("تعذر تسجيل الإعلان: "+r.error.message);}
+ e.target.reset();notify("تم نشر الإعلان بنجاح.");await loadAdminAds();await loadAdBanner();
+}
+function adStoragePath(url){
+ try{const u=new URL(url);const marker="/storage/v1/object/public/soula-ad-media/";const i=u.pathname.indexOf(marker);return i>=0?decodeURIComponent(u.pathname.slice(i+marker.length)):null;}catch(_){return null;}
 }
 async function loadAdminAds(){
- const host=$("#admin-ad-list");if(!host)return;const r=await supabase.from("app_advertisements").select("id,title,is_active,media_type").order("created_at",{ascending:false}).limit(20);
- if(r.error){host.textContent=r.error.message;return;}host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row"><b>'+esc(a.title)+'</b><button class="offer-accept" data-ad-toggle="'+a.id+'" data-active="'+a.is_active+'">'+(a.is_active?"إيقاف":"تفعيل")+'</button></div>').join("");
- host.querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("app_advertisements").update({is_active:b.dataset.active!=="true"}).eq("id",b.dataset.adToggle);if(u.error)return notify(u.error.message);await loadAdminAds();await loadAdBanner();});
+ const host=$("#admin-ad-list");if(!host)return;host.textContent="جارٍ تحميل الإعلانات…";
+ const r=await supabase.from("app_advertisements").select("id,title,is_active,media_type,media_path,target_url,sort_order,created_at").order("created_at",{ascending:false}).limit(50);
+ if(r.error){host.textContent="تعذر تحميل الإعلانات: "+r.error.message;return;}
+ if(!r.data?.length){host.textContent="لا توجد إعلانات حالياً.";return;}
+ host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row ad-admin-row" data-ad-row="'+a.id+'"><div class="ad-admin-info"><b>'+esc(a.title)+'</b><small>'+(a.media_type==="video"?"فيديو":"صورة")+" · "+(a.is_active?"نشط":"متوقف")+'</small></div><div class="ad-admin-actions"><button type="button" class="text-button" data-ad-edit="'+a.id+'">تعديل</button><button type="button" class="offer-accept" data-ad-toggle="'+a.id+'" data-active="'+a.is_active+'">'+(a.is_active?"إيقاف":"تفعيل")+'</button><button type="button" class="text-button danger-text" data-ad-delete="'+a.id+'">حذف</button></div></div>').join("");
+ host.querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{
+  const next=b.dataset.active!=="true";const u=await supabase.from("app_advertisements").update({is_active:next}).eq("id",b.dataset.adToggle);
+  if(u.error)return notify("تعذر تغيير حالة الإعلان: "+u.error.message);notify(next?"تم تفعيل الإعلان.":"تم إيقاف الإعلان.");await loadAdminAds();await loadAdBanner();
+ });
+ host.querySelectorAll("[data-ad-edit]").forEach(b=>b.onclick=()=>editAdminAd(b.dataset.adEdit,r.data.find(a=>a.id===b.dataset.adEdit)));
+ host.querySelectorAll("[data-ad-delete]").forEach(b=>b.onclick=()=>deleteAdminAd(b.dataset.adDelete,r.data.find(a=>a.id===b.dataset.adDelete)));
+}
+function editAdminAd(id,ad){
+ const row=$("#admin-ad-list [data-ad-row='"+id+"']");if(!row||!ad)return;
+ row.innerHTML='<form class="ad-edit-form" data-ad-edit-form="'+id+'"><label>عنوان الإعلان<input name="title" maxlength="120" required value="'+esc(ad.title||"")+'"></label><label>رابط الإعلان<input name="target_url" type="url" value="'+esc(ad.target_url||"")+'" placeholder="https://…"></label><label>استبدال الصورة أو الفيديو (اختياري)<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"></label><small>اترك الملف فارغاً للاحتفاظ بالوسيط الحالي.</small><div class="ad-admin-actions"><button class="primary-button" type="submit">حفظ التعديلات</button><button class="text-button" type="button" data-ad-cancel="'+id+'">إلغاء</button></div></form>';
+ const form=row.querySelector("form");form.onsubmit=async e=>{
+  e.preventDefault();const title=form.elements.title.value.trim();const target=form.elements.target_url.value.trim()||null;const file=form.elements.media.files[0];
+  if(!title)return notify("عنوان الإعلان مطلوب.");if(file&&file.size>10*1024*1024)return notify("حجم الملف يتجاوز 10 ميغابايت.");
+  const save=form.querySelector("button[type=submit]");save.disabled=true;save.textContent="جارٍ الحفظ…";
+  let media_path=ad.media_path,media_type=ad.media_type,newPath=null;
+  if(file){
+   const ext=file.name.split(".").pop().toLowerCase();newPath=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+   const up=await supabase.storage.from("soula-ad-media").upload(newPath,file,{upsert:false,contentType:file.type});
+   if(up.error){save.disabled=false;save.textContent="حفظ التعديلات";return notify("تعذر رفع الوسيط الجديد: "+up.error.message);}
+   media_path=supabase.storage.from("soula-ad-media").getPublicUrl(newPath).data.publicUrl;media_type=file.type.startsWith("video/")?"video":"image";
+  }
+  const u=await supabase.from("app_advertisements").update({title,target_url:target,media_path,media_type}).eq("id",id);
+  if(u.error){if(newPath)await supabase.storage.from("soula-ad-media").remove([newPath]);save.disabled=false;save.textContent="حفظ التعديلات";return notify("تعذر حفظ الإعلان: "+u.error.message);}
+  if(newPath){const oldPath=adStoragePath(ad.media_path);if(oldPath)await supabase.storage.from("soula-ad-media").remove([oldPath]);}
+  notify("تم حفظ تعديلات الإعلان.");await loadAdminAds();await loadAdBanner();
+ };
+ row.querySelector("[data-ad-cancel]").onclick=()=>loadAdminAds();
+}
+async function deleteAdminAd(id,ad){
+ if(!confirm("هل تريد حذف هذا الإعلان نهائياً؟"))return;
+ const r=await supabase.from("app_advertisements").delete().eq("id",id);if(r.error)return notify("تعذر حذف الإعلان: "+r.error.message);
+ const path=adStoragePath(ad?.media_path);if(path)await supabase.storage.from("soula-ad-media").remove([path]);
+ notify("تم حذف الإعلان.");await loadAdminAds();await loadAdBanner();
 }
 async function loadAdBanner(){
  const slot=$("#soula-ad-slot");if(!slot)return;
