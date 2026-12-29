@@ -51,7 +51,7 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
-const APP_VERSION = "1.1.8";
+const APP_VERSION = "1.1.9";
 function compareAppVersions(a,b){
  const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
  for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
@@ -599,6 +599,7 @@ function ensureAdminPanels(){
  const admin=$('[data-panel="admin"]');if(!admin||$("#soula-admin-tools"))return;
  const wrap=document.createElement("section");wrap.id="soula-admin-tools";wrap.className="admin-content-grid";wrap.innerHTML='<section class="card admin-table-card"><div class="table-heading"><h2>التحقق من الهوية</h2><button class="text-button" id="refresh-identities">تحديث</button></div><div id="identity-queue">جارٍ التحميل…</div></section><aside class="admin-side"><section class="card pending-card"><h2>إضافة إعلان للتطبيق</h2><form id="admin-ad-form" class="service-form"><label>عنوان الإعلان<input id="admin-ad-title" required></label><label>صورة أو فيديو<input id="admin-ad-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" required></label><label>رابط اختياري<input id="admin-ad-url" type="url"></label><button class="primary-button" type="submit">نشر الإعلان</button></form><div id="admin-ad-list"></div></section><section class="card pending-card"><h2>إعلانات البيع والشراء</h2><div id="market-review-queue">جارٍ التحميل…</div></section></aside>';
  admin.append(wrap);
+ const rideQueue=document.createElement("section");rideQueue.id="soula-admin-ride-requests";rideQueue.className="card admin-table-card";rideQueue.innerHTML='<div class="table-heading"><div><h2>طلبات الرحلات الجديدة</h2><p class="heading-subtitle">طلبات الركاب التي تنتظر العثور على سائق.</p></div><button type="button" class="text-button" id="refresh-admin-ride-requests">تحديث الطلبات</button></div><div id="admin-ride-request-queue">جارٍ تحميل الطلبات…</div>';admin.append(rideQueue);$("#refresh-admin-ride-requests").onclick=loadAdminRideRequests;
  const approval=document.createElement("section");approval.id="soula-driver-approvals";approval.className="card admin-table-card";
  approval.innerHTML='<h2>الموافقة على حسابات السائقين والمركبات</h2><button class="text-button" id="refresh-driver-approvals">تحديث</button><div id="driver-approval-queue">جارٍ التحميل…</div><hr><h2>الحسابات المعلقة</h2><div id="account-approval-queue">جارٍ التحميل…</div>';
  admin.append(approval);$("#refresh-driver-approvals").onclick=()=>{loadDriverApprovalQueue();loadAccountApprovalQueue();};
@@ -722,7 +723,19 @@ $("#admin-show-all-rides")?.addEventListener("click",async()=>{
  b.innerHTML=adminShowAllRides?"عرض آخر 8 رحلات <span>←</span>":"عرض كل الرحلات <span>←</span>";
  await loadAdminOverview();
 });
-async function loadAdminTools(){ensureAdminPanels();await Promise.all([loadAdminOverview(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);if(!adminOverviewTimer)adminOverviewTimer=setInterval(loadAdminOverview,30000);}
+async function loadAdminRideRequests(){
+ const host=$("#admin-ride-request-queue");if(!host||!user||profile?.account_role!=="admin")return;
+ host.textContent="جارٍ تحديث طلبات الركاب…";
+ const r=await supabase.from("ride_requests").select("id,customer_id,pickup_label,destination_label,estimated_distance_km,estimated_fare_dzd,customer_offer_dzd,service_type,status,created_at").in("status",["requested","searching"]).order("created_at",{ascending:false}).limit(50);
+ if(r.error){host.textContent="تعذر تحميل طلبات الرحلات: "+r.error.message;return;}
+ const rows=r.data||[];if(!rows.length){host.textContent="لا توجد طلبات رحلات جديدة حالياً. ستظهر هنا تلقائياً عند إرسالها.";return;}
+ const ids=[...new Set(rows.map(x=>x.customer_id).filter(Boolean))];const people=ids.length?await supabase.from("profiles").select("id,full_name,phone").in("id",ids):{data:[],error:null};
+ if(people.error){host.textContent="تعذر تحميل أسماء أصحاب الطلبات: "+people.error.message;return;}
+ const names=new Map((people.data||[]).map(p=>[p.id,p]));host.innerHTML="";
+ for(const x of rows){const p=names.get(x.customer_id)||{};const row=document.createElement("article");row.className="offer-row";const title=document.createElement("b");title.textContent=(p.full_name||"راكب")+(p.phone?" · "+p.phone:"");const route=document.createElement("p");route.textContent="من: "+(x.pickup_label||"غير محدد")+" — إلى: "+(x.destination_label||"غير محدد");const meta=document.createElement("small");meta.textContent=(x.service_type||"رحلة")+" · السعر المقترح: "+Number(x.customer_offer_dzd??x.estimated_fare_dzd??0).toLocaleString("ar-DZ")+" دج · "+new Date(x.created_at).toLocaleString("ar-DZ");row.append(title,route,meta);host.append(row);}
+}
+async function refreshAllAdminSections(){await Promise.allSettled([loadAdminOverview(),loadAdminRideRequests(),loadIdentityQueue(),loadAdminAds(),loadMarketReview(),loadDriverApprovalQueue(),loadAccountApprovalQueue(),loadSubscriptionAdmin(),loadFareAdmin()]);}
+async function loadAdminTools(){ensureAdminPanels();await refreshAllAdminSections();if(!adminOverviewTimer)adminOverviewTimer=setInterval(refreshAllAdminSections,15000);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
  const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
