@@ -1,12 +1,17 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm";
-const supabase=createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const supabaseSdk=window.supabase;
+if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
+ const warning=document.createElement("div");warning.dir="rtl";warning.style.cssText="position:fixed;z-index:99999;inset:12px 12px auto;padding:16px;border-radius:14px;background:#fff1f1;color:#8d2020;font:700 14px/1.8 sans-serif;text-align:center";warning.textContent="تعذر تشغيل خدمات التطبيق. أغلق التطبيق وافتحه مجدداً، وإذا تكرر الخطأ حدّث SOULA TAXI.";
+ document.body.appendChild(warning);
+ throw new Error("Supabase local SDK is unavailable");
+}
+const supabase=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
-function closeSoulaDialog(dialog){if(typeof dialog.close==="function"&&dialog.open){dialog.close();}else{dialog.removeAttribute("open");dialog.classList.remove("soula-dialog-fallback");document.body.classList.remove("soula-dialog-open");}}
+function closeSoulaDialog(dialog){if(typeof dialog.close==="function"&&dialog.open){dialog.close();}else{dialog.removeAttribute("open");}dialog.classList.remove("soula-dialog-fallback");document.body.classList.remove("soula-dialog-open");}
 function notify(s){toast.textContent=s;toast.classList.add("show");clearTimeout(window._soulaToast);window._soulaToast=setTimeout(()=>toast.classList.remove("show"),3800)}
 function panel(v){$$(".role-button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$$(".view-panel").forEach(p=>{p.hidden=p.dataset.panel!==v;p.classList.toggle("active",p.dataset.panel===v)});window.scrollTo({top:0,behavior:"smooth"})}
 function authMode(v){$$("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===v));$("#login-form").hidden=v!=="login";$("#signup-form").hidden=v!=="signup";$("#auth-title").textContent=v==="login"?"مرحبًا بعودتك":"أنشئ حسابك"}
@@ -15,7 +20,7 @@ function openAuth(v="login"){
   $("#login-form").hidden=true;$("#signup-form").hidden=true;$(".auth-tabs").hidden=true;
   $("#driver-application-form").hidden=profile?.account_role==="driver"||!!driver;
  }else authMode(v);
- if(!auth.open)showSoulaDialog(auth);
+ if(!auth.hasAttribute("open"))showSoulaDialog(auth);
 }
 function updateAccountUI(){
  const name=profile?.full_name||user?.email||"تسجيل الدخول";
@@ -46,7 +51,7 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
-const APP_VERSION = "1.1.7";
+const APP_VERSION = "1.1.8";
 function compareAppVersions(a,b){
  const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
  for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
@@ -77,7 +82,7 @@ $("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.
 $("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 auth.addEventListener("click",e=>{if(e.target===auth&&user)closeSoulaDialog(auth)});
-$$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)auth.close();else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
+$$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)closeSoulaDialog(auth);else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
 const accountTypeSelect=$('select[name="account_type"]');
 const driverSignupFields=$("#driver-signup-fields");
 function syncDriverSignupFields(){
@@ -107,7 +112,7 @@ $("#login-form").addEventListener("submit",async e=>{
   if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
   await refreshAccount(data.session);
   if(profile?.account_role!=="admin" && profile){await ensureIdentityWidget();}
-  auth.close();notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
+  closeSoulaDialog(auth);notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
  }catch(err){
   const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
   notify(msg.includes("email_not_confirmed")||msg.includes("Email not confirmed")?"حسابك موجود، لكن البريد الإلكتروني لم يُؤكَّد بعد. اضغط «إعادة إرسال رسالة تأكيد البريد» ثم افتح أحدث رسالة مرة واحدة.":msg.includes("Invalid login credentials")?"البريد الإلكتروني أو كلمة المرور غير صحيحة.":msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر الدخول: "+msg);
@@ -141,7 +146,7 @@ $("#signup-form").addEventListener("submit",async e=>{
   if(v.account_type==="driver"){const err=await applyDriver(v);if(err)notify(err);else notify("تم إنشاء الحساب وإرسال طلب السائق للمراجعة.");}
   else notify("تم إنشاء حساب الراكب. تم تفعيل الحساب آلياً بعد تأكيد البريد والتحقق من البيانات، وتبقى وثيقة الهوية مطلوبة قبل أول رحلة.");
   await ensureIdentityWidget();
-  auth.close();
+  closeSoulaDialog(auth);
  }catch(err){
   const msg=err?.message||"تعذر إنشاء الحساب.";
   notify(msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر إنشاء الحساب: "+msg);
@@ -218,7 +223,7 @@ async function applyDriver(v){
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
 }
 $("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));values.vehicle_photos=e.currentTarget.elements.vehicle_photos?.files||[];const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");await ensureIdentityWidget();});
-$("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);auth.close();await refreshAccount(null);notify("تم تسجيل الخروج.")});
+$("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);closeSoulaDialog(auth);await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").textContent="يحسب حسب المسافة"}));
 $$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
 $$(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
@@ -302,7 +307,7 @@ $("#ride-form").addEventListener("submit",async e=>{
  }
 });
 $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>{closeSoulaDialog(rideDialog);stopOfferPolling()}));
-rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){rideDialog.close();stopOfferPolling()}});
+rideDialog.addEventListener("click",e=>{if(e.target===rideDialog){closeSoulaDialog(rideDialog);stopOfferPolling()}});
 
 function stopOfferPolling(){if(offerPoll)clearInterval(offerPoll);offerPoll=null}
 async function startOfferPolling(){
