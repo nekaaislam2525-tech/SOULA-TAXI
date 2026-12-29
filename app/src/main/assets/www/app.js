@@ -7,7 +7,7 @@ if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
 const supabase=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,liveRidePoll=null,adminOverviewTimer=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
