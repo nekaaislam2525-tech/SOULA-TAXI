@@ -525,3 +525,58 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 /* Compatibility fallback for Android WebView builds without HTMLDialogElement.showModal */
 body.soula-dialog-open::before{content:"";position:fixed;inset:0;background:#082b25a8;z-index:999}
 .soula-dialog-fallback[open]{position:fixed;inset:0;margin:auto;z-index:1000;max-width:min(94vw,470px);max-height:88vh;overflow:auto}
+
+
+/* SOULA TAXI — crisp, modern vector icon treatment */
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #176b59 0%, #0b3d35 72%);
+  box-shadow: 0 7px 18px rgba(13,68,60,.22), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.brand-mark svg { width: 34px; height: 34px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.12)); }
+.brand-mark svg path { fill: #e1f5ad; }
+.vehicle-art {
+  width: 58px;
+  height: 44px;
+  flex: 0 0 58px;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 3px 10px rgba(32,61,45,.06);
+}
+.vehicle-art svg { width: 49px; height: 34px; filter: drop-shadow(0 2px 1px rgba(30,50,40,.12)); }
+.payment-icon, .trust-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 3px 9px rgba(32,61,45,.07);
+  font-size: 12px;
+}
+.payment-option {
+  min-height: 48px;
+  border-radius: 11px;
+  gap: 8px;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.payment-option:active, .vehicle-option:active, .role-button:active { transform: scale(.98); }
+.payment-option.selected {
+  box-shadow: 0 4px 13px rgba(52,110,78,.09), inset 0 0 0 1px rgba(120,170,141,.2);
+}
+.trust-icon { width: 38px; height: 38px; flex-basis: 38px; border-radius: 13px; font-size: 16px; }
+.role-switch { border: 1px solid #e8eee9; box-shadow: inset 0 1px 2px rgba(20,59,52,.035); }
+.role-button { min-height: 36px; border-radius: 9px; font-weight: 600; }
+.role-button.active { box-shadow: 0 3px 10px rgba(24,60,50,.10); }
+.profile-button .avatar {
+  width: 36px; height: 36px;
+  background: linear-gradient(145deg,#edf7e8,#dcebd9);
+  border: 1px solid #d7e7d5;
+  box-shadow: 0 3px 10px rgba(35,73,48,.08);
+}
+.map-car { border-radius: 11px; box-shadow: 0 4px 13px rgba(30,60,40,.13); }
+button:focus-visible { outline: 3px solid rgba(78,151,116,.32); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .brand-mark { width: 40px; height: 40px; border-radius: 13px; }
+  .vehicle-art { width: 52px; flex-basis: 52px; }
+  .payment-icon { width: 30px; height: 30px; flex-basis: 30px; }
+}
