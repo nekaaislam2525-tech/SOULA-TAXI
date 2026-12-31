@@ -218,8 +218,10 @@ async function applyDriver(v){
  let photoPaths=[];try{photoPaths=await uploadPublicImages(v.vehicle_photos,"soula-vehicle-photos",5);}catch(e){return "تعذر رفع صور المركبة: "+e.message}
  const existing=await supabase.from("driver_profiles").select("user_id").eq("user_id",user.id).maybeSingle();
  if(!existing.data){const r=await supabase.from("driver_profiles").insert({user_id:user.id,license_number:v.license_number.trim(),license_expiry:v.license_expiry||null,national_id_last4:v.national_id_last4||null});if(r.error)return "تعذر حفظ طلب السائق: "+r.error.message}
- const existingVehicle=await supabase.from("vehicles").select("id").eq("driver_id",user.id).maybeSingle();
- const payload={driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null,photo_paths:photoPaths};
+ const existingVehicle=await supabase.from("vehicles").select("id,photo_paths").eq("driver_id",user.id).maybeSingle();
+ if(existingVehicle.error)return "تعذر قراءة بيانات المركبة: "+existingVehicle.error.message;
+ const savedPhotoPaths=photoPaths.length?photoPaths:(existingVehicle.data?.photo_paths||[]);
+ const payload={driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null,photo_paths:savedPhotoPaths};
  if(existingVehicle.data){const u=await supabase.from("vehicles").update(payload).eq("id",existingVehicle.data.id).eq("verification_status","pending");if(u.error)return "حُفظ طلب السائق لكن تعذر تحديث المركبة: "+u.error.message}
  else{const r=await supabase.from("vehicles").insert(payload);if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
  const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
