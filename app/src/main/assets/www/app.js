@@ -1,6 +1,6 @@
 const supabaseSdk=window.supabase;
 if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
- const warning=document.createElement("div");warning.dir="rtl";warning.style.cssText="position:fixed;z-index:99999;inset:12px 12px auto;padding:16px;border-radius:14px;background:#fff1f1;color:#8d2020;font:700 14px/1.8 sans-serif;text-align:center";warning.textContent="تعذر تشغيل خدمات التطبيق. أغلق التطبيق وافتحه مجدداً، وإذا تكرر الخطأ حدّث SOULA TAXI.";
+ const warning=document.createElement("div");warning.dir="rtl";warning.style.cssText="position:fixed;z-index:99999;inset:12px 12px auto;padding:16px;border-radius:14px;background:#fff1f1;color:#8d2020;font:700 14px/1.8 sans-serif;text-align:center";warning.textContent="تعذر تشغيل خدمات التطبيق. أغلق التطبيق وافتحه مجدداً، وإذا تكرر الخطأ حدّث ISLAM DRIVE.";
  document.body.appendChild(warning);
  throw new Error("Supabase local SDK is unavailable");
 }
@@ -51,7 +51,7 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
-const APP_VERSION = "1.2.5";
+const APP_VERSION = "1.2.6";
 function compareAppVersions(a,b){
  const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
  for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
@@ -69,7 +69,7 @@ appUpdateButton?.addEventListener("click",async()=>{
   if(compareAppVersions(remoteVersion,APP_VERSION)<=0){notify("تطبيقك محدث بالفعل — الإصدار "+APP_VERSION);return;}
   const asset=(release.assets||[]).find(x=>x.name==="SOULA-TAXI-PRO-"+remoteVersion+".apk");
   if(!asset?.browser_download_url)throw new Error("ملف APK للإصدار الجديد غير متوفر بعد.");
-  const ok=confirm("يتوفر تحديث SOULA TAXI "+remoteVersion+". هل تريد تنزيله وتثبيته؟\nسيطلب Android تأكيد التثبيت، ولن تُحذف بياناتك.");
+  const ok=confirm("يتوفر تحديث ISLAM DRIVE "+remoteVersion+". هل تريد تنزيله وتثبيته؟\nسيطلب Android تأكيد التثبيت، ولن تُحذف بياناتك.");
   if(!ok)return;
   if(window.SoulaNative?.downloadAndInstall){window.SoulaNative.downloadAndInstall(asset.browser_download_url);notify("بدأ تجهيز التحديث. اتبع نافذة Android عند ظهورها.");}
   else{window.open(asset.browser_download_url,"_blank","noopener");}
@@ -112,7 +112,7 @@ $("#login-form").addEventListener("submit",async e=>{
   if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
   await refreshAccount(data.session);
   if(profile?.account_role!=="admin" && profile){await ensureIdentityWidget();}
-  closeSoulaDialog(auth);notify("تم تسجيل الدخول بنجاح. مرحبًا بك في SOULA TAXI.");
+  closeSoulaDialog(auth);notify("تم تسجيل الدخول بنجاح. مرحبًا بك في ISLAM DRIVE.");
  }catch(err){
   const msg=err?.message||"تعذر الاتصال بخدمة تسجيل الدخول.";
   notify(msg.includes("email_not_confirmed")||msg.includes("Email not confirmed")?"حسابك موجود، لكن البريد الإلكتروني لم يُؤكَّد بعد. اضغط «إعادة إرسال رسالة تأكيد البريد» ثم افتح أحدث رسالة مرة واحدة.":msg.includes("Invalid login credentials")?"البريد الإلكتروني أو كلمة المرور غير صحيحة.":msg.includes("Failed to fetch")?"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.":"تعذر الدخول: "+msg);
@@ -481,7 +481,7 @@ function stopTracking(){if(watch!==null&&navigator.geolocation)navigator.geoloca
 $("#more-cars").addEventListener("click",()=>{$(".vehicle-list")?.scrollIntoView({behavior:"smooth",block:"center"});$(".vehicle-option")?.focus();});
 $("[data-review]").forEach(b=>b.addEventListener("click",()=>{if(profile?.account_role!=="admin")return notify("هذه الخاصية للإدارة فقط.");loadDriverApprovalQueue();$("#soula-driver-approvals")?.scrollIntoView({behavior:"smooth"});}));
 
-/* SOULA TAXI v0.3 service improvements */
+/* ISLAM DRIVE v0.3 service improvements */
 let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
 $(".map-expand")?.addEventListener("click",()=>{const card=$(".map-card");card?.classList.toggle("map-card-expanded");$(".map-expand").setAttribute("aria-pressed",String(card?.classList.contains("map-card-expanded")));card?.scrollIntoView({behavior:"smooth",block:"center"});});
 $(".map-zoom button").forEach(b=>b.addEventListener("click",()=>{const art=b.closest(".map-art");const svg=art?.querySelector(".map-lines");if(!svg)return;let scale=Number(art.dataset.zoom||1);scale=Math.max(.8,Math.min(1.8,scale+(b.textContent.trim()==="+"?.1:-.1)));art.dataset.zoom=String(scale);svg.style.transform="scale("+scale+")";svg.style.transformOrigin="center";}));
