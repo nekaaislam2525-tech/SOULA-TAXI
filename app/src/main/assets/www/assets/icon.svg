@@ -1,4 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="18" fill="#0d443c"/>
-  <path d="m12 39 6-16a5.5 5.5 0 0 1 5.2-3.7h17.6A5.5 5.5 0 0 1 46 23l6 16v8h-5v-4H17v4h-5v-8Zm7-5h26l-4.1-11H23.1L19 34Zm2 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm22 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM23 13h18v4H23z" fill="#d7ed9f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08764b"/><stop offset="1" stop-color="#043c2c"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#ffe477"/><stop offset="1" stop-color="#e9a91e"/></linearGradient>
+ <linearGradient id="car" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dce8e3"/></linearGradient>
+</defs>
+<rect width="128" height="128" rx="28" fill="url(#bg)"/>
+<path d="M0 98Q44 74 128 98V128H0Z" fill="#0b5a3d"/>
+<path d="M82 8c-16 0-28 12-28 28 0 21 28 48 28 48s28-27 28-48C110 20 98 8 82 8Zm0 15a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z" fill="url(#gold)"/>
+<path d="M8 108Q44 90 74 97t46 0v12H8Z" fill="url(#gold)"/>
+<path d="m12 78 7-20q3-8 12-8h44q9 0 12 8l9 20v22H88v-8H22v8H12Z" fill="url(#car)" stroke="#fff" stroke-width="2"/>
+<path d="m27 72 5-15h39l7 15Z" fill="#163c34"/>
+<path d="M22 79h65v6H22z" fill="url(#gold)"/>
+<path d="M40 47h27v7H40z" fill="url(#gold)"/>
+<path d="M45 41h17v7H45z" fill="url(#gold)"/>
+<path d="M24 91h65" stroke="#173c32" stroke-width="7"/>
+<circle cx="31" cy="94" r="9" fill="#14392f"/><circle cx="78" cy="94" r="9" fill="#14392f"/>
+<circle cx="31" cy="94" r="4" fill="#f6c43c"/><circle cx="78" cy="94" r="4" fill="#f6c43c"/>
 </svg>
