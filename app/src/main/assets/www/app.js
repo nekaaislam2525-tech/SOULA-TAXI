@@ -137,6 +137,8 @@ $("#signup-form").addEventListener("submit",async e=>{
  if(b.disabled)return;b.disabled=true;b.textContent="جارٍ إنشاء الحساب…";
  try{
   const v=Object.fromEntries(new FormData(f));
+  v.identity_document=f.elements.identity_document?.files?.[0]||null;
+  v.vehicle_photos=f.elements.vehicle_photos?.files||[];
   const {data,error}=await supabase.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar",account_type:v.account_type||"customer"}}});
   if(error)throw error;
   if(!data.user)throw new Error("لم يصل رد من خدمة إنشاء الحساب.");
