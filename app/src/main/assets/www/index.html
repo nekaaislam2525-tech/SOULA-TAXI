@@ -4,6 +4,31 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0d443c">
+    <script>
+      window.addEventListener("error", function (event) {
+        var box = document.getElementById("soula-runtime-error");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "soula-runtime-error";
+          box.dir = "rtl";
+          box.style.cssText = "position:fixed;z-index:999999;inset:12px 12px auto;padding:14px;border-radius:12px;background:#fff0ed;color:#8b2118;font:700 13px/1.8 sans-serif;box-shadow:0 5px 24px #0002";
+          document.body.appendChild(box);
+        }
+        box.textContent = "حدث خطأ في تشغيل التطبيق: " + (event.message || "خطأ JavaScript") + " — أرسل صورة هذه الرسالة للدعم.";
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        var box = document.getElementById("soula-runtime-error");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "soula-runtime-error";
+          box.dir = "rtl";
+          box.style.cssText = "position:fixed;z-index:999999;inset:12px 12px auto;padding:14px;border-radius:12px;background:#fff0ed;color:#8b2118;font:700 13px/1.8 sans-serif;box-shadow:0 5px 24px #0002";
+          document.body.appendChild(box);
+        }
+        var reason = event.reason && (event.reason.message || String(event.reason));
+        box.textContent = "تعذر تنفيذ عملية داخل التطبيق: " + (reason || "خطأ غير معروف") + " — أرسل صورة هذه الرسالة للدعم.";
+      });
+    </script>
     <meta name="description" content="SOULA TAXI — تنقّل بسهولة وأمان في مدينتك.">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
