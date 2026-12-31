@@ -4,7 +4,7 @@ if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
  document.body.appendChild(warning);
  throw new Error("Supabase local SDK is unavailable");
 }
-const supabase=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabaseClient.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
@@ -36,14 +36,14 @@ async function refreshAccount(session){
  user=session?.user||null;
  $(".app-shell").hidden=!user;
  if(!user){if(historyPoll)clearInterval(historyPoll);historyPoll=null;if(liveRidePoll)clearInterval(liveRidePoll);liveRidePoll=null;setAccountAlert(null,null,null);if(!auth.open)openAuth("login");await setPresence(false);updateAccountUI();panel("rider");stopTracking();stopOfferPolling();return;}profile=null;driver=null;activeRide=null;
- const activation=await supabase.rpc("activate_soula_customer_account");
+ const activation=await supabaseClient.rpc("activate_soula_customer_account");
  if(activation.error)console.warn("Customer auto activation:",activation.error.message);
- const p=await supabase.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
+ const p=await supabaseClient.from("profiles").select("id,full_name,phone,account_role,account_status,preferred_language").eq("id",user.id).maybeSingle();
  if(p.error){notify("تعذر تحميل الحساب: "+p.error.message);return}
  profile=p.data;
  if(!profile){updateAccountUI();notify("تم تسجيل الدخول، لكن لم يتم العثور على ملف الحساب. تواصل مع الإدارة.");return}
- if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabase.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
- const d=await supabase.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
+ if(profile.account_status==="suspended"){notify("تم تعليق الحساب. تواصل مع الإدارة.");await supabaseClient.auth.signOut();user=null;profile=null;updateAccountUI();$(".app-shell").hidden=true;return;}
+ const d=await supabaseClient.from("driver_profiles").select("user_id,verification_status,is_online,is_available,rating,completed_trips").eq("user_id",user.id).maybeSingle();
  driver=d.data;updateAccountUI();await setPresence(profile.account_status==="active");setTimeout(initRouteMap,250);
  await loadAdBanner();
  if(profile.account_role==="admin"){panel("admin");await loadAdminTools()}else if(profile.account_role==="driver"){panel("driver");await loadDriver();await ensureIdentityWidget()}else{panel("rider");await ensureIdentityWidget();await loadCustomerHistory();await loadCustomerLiveRide();if(historyPoll)clearInterval(historyPoll);historyPoll=setInterval(async()=>{await loadCustomerHistory();await loadCustomerLiveRide()},12000)}
@@ -76,10 +76,10 @@ appUpdateButton?.addEventListener("click",async()=>{
  }catch(e){notify(e.message||"تعذر التحقق من التحديث.");}
  finally{appUpdateButton.disabled=false;appUpdateButton.textContent=old;}
 });
-supabase.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
-supabase.auth.getSession().then(({data})=>refreshAccount(data.session));
+supabaseClient.auth.onAuthStateChange((_e,s)=>setTimeout(()=>refreshAccount(s),0));
+supabaseClient.auth.getSession().then(({data})=>refreshAccount(data.session));
 $("#profile-button").addEventListener("click",()=>{openAuth();if(user&&profile?.account_role!=="admin")ensureIdentityWidget();});
-$("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabase.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabase.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabase.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
+$("#backup-export").addEventListener("click",async()=>{if(!user)return;try{const [p,r,t]=await Promise.all([supabaseClient.from("profiles").select("id,full_name,phone,created_at").eq("id",user.id).maybeSingle(),supabaseClient.from("ride_requests").select("*").eq("customer_id",user.id).order("created_at",{ascending:false}),supabaseClient.from("rides").select("id,status,created_at,ride_requests(*)").eq("customer_id",user.id).order("created_at",{ascending:false})]);if(p.error||r.error||t.error)throw p.error||r.error||t.error;const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),profile:p.data,ride_requests:r.data||[],rides:t.data||[]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="soula-taxi-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);notify("تم تجهيز نسخة بياناتك ورحلاتك.")}catch(e){notify("تعذر إنشاء النسخة الاحتياطية: "+e.message)}});
 $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authMode(b.dataset.authMode)));
 auth.addEventListener("click",e=>{if(e.target===auth&&user)closeSoulaDialog(auth)});
 $$("[data-close-auth]").forEach(b=>b.addEventListener("click",()=>{if(user)closeSoulaDialog(auth);else notify("سجّل الدخول أو أنشئ حساباً للمتابعة.")}));
@@ -107,7 +107,7 @@ $("#login-form").addEventListener("submit",async e=>{
   const v=Object.fromEntries(new FormData(f));
   v.vehicle_photos=f.elements.vehicle_photos?.files||[];
   if(!v.email?.trim()||!v.password)throw new Error("أدخل البريد الإلكتروني وكلمة المرور.");
-  const {data,error}=await supabase.auth.signInWithPassword({email:v.email.trim().toLowerCase(),password:v.password});
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email:v.email.trim().toLowerCase(),password:v.password});
   if(error)throw error;
   if(!data.session)throw new Error("لم يتم إنشاء جلسة دخول. تحقق من تأكيد البريد الإلكتروني.");
   await refreshAccount(data.session);
@@ -124,7 +124,7 @@ $("#resend-confirmation").addEventListener("click",async()=>{
  const b=$("#resend-confirmation");if(b.disabled)return;
  b.disabled=true;const old=b.textContent;b.textContent="جارٍ إرسال الرسالة…";
  try{
-  const {error}=await supabase.auth.resend({type:"signup",email});
+  const {error}=await supabaseClient.auth.resend({type:"signup",email});
   if(error)throw error;
   notify("تم طلب رسالة تأكيد جديدة. افتح أحدث رسالة في بريدك واضغط الرابط مرة واحدة فقط.");
  }catch(err){notify("تعذر إرسال رسالة التأكيد: "+(err?.message||"حاول لاحقًا."));}
@@ -139,7 +139,7 @@ $("#signup-form").addEventListener("submit",async e=>{
   const v=Object.fromEntries(new FormData(f));
   v.identity_document=f.elements.identity_document?.files?.[0]||null;
   v.vehicle_photos=f.elements.vehicle_photos?.files||[];
-  const {data,error}=await supabase.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar",account_type:v.account_type||"customer"}}});
+  const {data,error}=await supabaseClient.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),phone:v.phone.trim(),preferred_language:"ar",account_type:v.account_type||"customer"}}});
   if(error)throw error;
   if(!data.user)throw new Error("لم يصل رد من خدمة إنشاء الحساب.");
   if(!data.session){notify("تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع لتسجيل الدخول.");authMode("login");return;}
@@ -166,25 +166,25 @@ async function uploadIdentityDocument(file,documentType){
   const mimeByExt={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
   const mime=["image/jpeg","image/png","image/webp"].includes((file.type||"").toLowerCase())?file.type.toLowerCase():mimeByExt[extFromName];
   if(!mime)return "صيغة الصورة غير مدعومة. اختر JPG أو PNG أو WebP من الهاتف.";
-  const old=await supabase.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
+  const old=await supabaseClient.from("customer_identity_verifications").select("id,status").eq("user_id",user.id).maybeSingle();
   if(old.error)throw old.error;
   if(old.data?.status==="approved")return "تم اعتماد وثيقتك بالفعل.";
   if(old.data?.status==="pending")return "وثيقتك قيد المراجعة بالفعل. لا حاجة لإرسالها مرة أخرى.";
   const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
   const path=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
-  const up=await supabase.storage.from("soula-identity-documents").upload(path,file,{contentType:mime,cacheControl:"3600",upsert:false});
+  const up=await supabaseClient.storage.from("soula-identity-documents").upload(path,file,{contentType:mime,cacheControl:"3600",upsert:false});
   if(up.error)throw up.error;
   uploadedPath=path;
   let saved;
   if(old.data?.status==="rejected"){
-   saved=await supabase.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id).eq("status","rejected");
+   saved=await supabaseClient.from("customer_identity_verifications").update({object_path:path,document_type:documentType,status:"pending",reviewed_at:null,reviewed_by:null,review_note:null,submitted_at:new Date().toISOString()}).eq("id",old.data.id).eq("status","rejected");
   }else{
-   saved=await supabase.from("customer_identity_verifications").insert({user_id:user.id,object_path:path,document_type:documentType,status:"pending"});
+   saved=await supabaseClient.from("customer_identity_verifications").insert({user_id:user.id,object_path:path,document_type:documentType,status:"pending"});
   }
   if(saved.error)throw saved.error;
   return null;
  }catch(error){
-  if(uploadedPath){const cleanup=await supabase.storage.from("soula-identity-documents").remove([uploadedPath]);if(cleanup.error)console.warn("Identity file cleanup:",cleanup.error.message);}
+  if(uploadedPath){const cleanup=await supabaseClient.storage.from("soula-identity-documents").remove([uploadedPath]);if(cleanup.error)console.warn("Identity file cleanup:",cleanup.error.message);}
   console.error("Identity upload failed:",error);
   const message=error?.message||"خطأ غير معروف";
   return "تعذر إرسال الوثيقة: "+(message.includes("Bucket not found")?"مخزن الوثائق غير مهيأ. تواصل مع الإدارة.":message.includes("row-level security")?"صلاحية رفع الوثائق غير مفعّلة لهذا الحساب.":message);
@@ -192,7 +192,7 @@ async function uploadIdentityDocument(file,documentType){
 }
 async function setPresence(online){
  if(!user)return;
- const r=await supabase.from("user_presence").upsert({user_id:user.id,is_online:online,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ const r=await supabaseClient.from("user_presence").upsert({user_id:user.id,is_online:online,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"user_id"});
  if(r.error)console.warn("Presence:",r.error.message);
 }
 let presenceTimer=setInterval(()=>{if(user)setPresence(true)},30000);
@@ -207,27 +207,27 @@ async function uploadPublicImages(files,bucket,maxFiles=5){
   if(file.size>8*1024*1024)throw new Error("حجم كل صورة يجب ألا يتجاوز 8 ميغابايت.");
   const safeExt=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
   const objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+safeExt;
-  const up=await supabase.storage.from(bucket).upload(objectPath,file,{upsert:false,contentType:mime,cacheControl:"3600"});
-  if(up.error){if(paths.length)await supabase.storage.from(bucket).remove(paths);throw up.error;}paths.push(objectPath);
+  const up=await supabaseClient.storage.from(bucket).upload(objectPath,file,{upsert:false,contentType:mime,cacheControl:"3600"});
+  if(up.error){if(paths.length)await supabaseClient.storage.from(bucket).remove(paths);throw up.error;}paths.push(objectPath);
  }
  return paths;
 }
-function publicImageUrl(bucket,path){return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;}
+function publicImageUrl(bucket,path){return supabaseClient.storage.from(bucket).getPublicUrl(path).data.publicUrl;}
 async function applyDriver(v){
  if(!v.license_number?.trim()||!v.make?.trim()||!v.model?.trim()||!v.plate_number?.trim())return "أكمل معلومات الرخصة والسيارة.";
  let photoPaths=[];try{photoPaths=await uploadPublicImages(v.vehicle_photos,"soula-vehicle-photos",5);}catch(e){return "تعذر رفع صور المركبة: "+e.message}
- const existing=await supabase.from("driver_profiles").select("user_id").eq("user_id",user.id).maybeSingle();
- if(!existing.data){const r=await supabase.from("driver_profiles").insert({user_id:user.id,license_number:v.license_number.trim(),license_expiry:v.license_expiry||null,national_id_last4:v.national_id_last4||null});if(r.error)return "تعذر حفظ طلب السائق: "+r.error.message}
- const existingVehicle=await supabase.from("vehicles").select("id,photo_paths").eq("driver_id",user.id).maybeSingle();
+ const existing=await supabaseClient.from("driver_profiles").select("user_id").eq("user_id",user.id).maybeSingle();
+ if(!existing.data){const r=await supabaseClient.from("driver_profiles").insert({user_id:user.id,license_number:v.license_number.trim(),license_expiry:v.license_expiry||null,national_id_last4:v.national_id_last4||null});if(r.error)return "تعذر حفظ طلب السائق: "+r.error.message}
+ const existingVehicle=await supabaseClient.from("vehicles").select("id,photo_paths").eq("driver_id",user.id).maybeSingle();
  if(existingVehicle.error)return "تعذر قراءة بيانات المركبة: "+existingVehicle.error.message;
  const savedPhotoPaths=photoPaths.length?photoPaths:(existingVehicle.data?.photo_paths||[]);
  const payload={driver_id:user.id,make:v.make.trim(),model:v.model.trim(),color:v.color||null,plate_number:v.plate_number.trim(),seats:Number(v.seats||4),vehicle_year:v.vehicle_year?Number(v.vehicle_year):null,service_category:v.service_category||"car",truck_size:v.truck_size||null,payload_capacity_kg:v.payload_capacity_kg?Number(v.payload_capacity_kg):null,photo_paths:savedPhotoPaths};
- if(existingVehicle.data){const u=await supabase.from("vehicles").update(payload).eq("id",existingVehicle.data.id).eq("verification_status","pending");if(u.error)return "حُفظ طلب السائق لكن تعذر تحديث المركبة: "+u.error.message}
- else{const r=await supabase.from("vehicles").insert(payload);if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
- const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
+ if(existingVehicle.data){const u=await supabaseClient.from("vehicles").update(payload).eq("id",existingVehicle.data.id).eq("verification_status","pending");if(u.error)return "حُفظ طلب السائق لكن تعذر تحديث المركبة: "+u.error.message}
+ else{const r=await supabaseClient.from("vehicles").insert(payload);if(r.error)return "حُفظ طلب السائق لكن المركبة لم تحفظ: "+r.error.message}
+ const d=await supabaseClient.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;updateAccountUI();return null;
 }
 $("#driver-application-form").addEventListener("submit",async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;const b=e.currentTarget.querySelector("button");b.disabled=true;b.textContent="جارٍ إرسال الطلب…";const values=Object.fromEntries(new FormData(e.currentTarget));values.vehicle_photos=e.currentTarget.elements.vehicle_photos?.files||[];const identityError=await uploadIdentityDocument(values.identity_document,values.document_type||"driver_license");if(identityError){b.disabled=false;b.textContent="إرسال طلب السائق";return notify(identityError)}const err=await applyDriver(values);b.disabled=false;b.textContent="إرسال طلب السائق";if(err)return notify(err);notify("تم إرسال طلب السائق والمركبة للمراجعة.");await ensureIdentityWidget();});
-$("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabase.auth.signOut();if(r.error)return notify(r.error.message);closeSoulaDialog(auth);await refreshAccount(null);notify("تم تسجيل الخروج.")});
+$("#logout-button").addEventListener("click",async()=>{await setPresence(false);const r=await supabaseClient.auth.signOut();if(r.error)return notify(r.error.message);closeSoulaDialog(auth);await refreshAccount(null);notify("تم تسجيل الخروج.")});
 $$(".vehicle-option").forEach(b=>b.addEventListener("click",()=>{vehicle=b.dataset.vehicle;$$(".vehicle-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});$("#fare").textContent="يحسب حسب المسافة"}));
 $$(".payment-option").forEach(b=>b.addEventListener("click",()=>{payment=b.dataset.payment;$$(".payment-option").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))})}));
 $$(".pricing-option").forEach(b=>b.addEventListener("click",()=>{
@@ -260,7 +260,7 @@ $("#ride-form").addEventListener("submit",async e=>{
  b.textContent="جارٍ إرسال الطلب…";
  try{
   if(profile?.account_status!=="active")throw new Error("حسابك بانتظار موافقة الإدارة قبل طلب الرحلات.");
-  const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();
+  const identity=await supabaseClient.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();
   if(identity.error)throw identity.error;
   if(identity.data?.status!=="approved")throw new Error(identity.data?.status==="pending"?"وثيقة الهوية قيد المراجعة. يمكنك طلب الرحلة بعد اعتمادها من الإدارة.":"يجب رفع بطاقة التعريف أو رخصة السياقة وإرسالها للمراجعة قبل أول طلب.");
   const pickup=await pickupCoords();
@@ -284,7 +284,7 @@ $("#ride-form").addEventListener("submit",async e=>{
    customer_offer_dzd:customerOffer,
    notes:"طريقة الدفع المفضلة: "+payNames[payment]
   };
-  const r=await supabase.from("ride_requests").insert(payload)
+  const r=await supabaseClient.from("ride_requests").insert(payload)
    .select("id,estimated_fare_dzd,estimated_distance_km,estimated_duration_min").single();
   if(r.error)throw r.error;
   $("#dialog-destination").textContent=$("#destination").value.trim();
@@ -319,14 +319,14 @@ async function startOfferPolling(){
 }
 async function loadCustomerOffers(){
  if(!activeRequestId)return;
- const r=await supabase.from("ride_offers").select("id,driver_id,offered_fare_dzd,message,status,created_at").eq("request_id",activeRequestId).order("created_at",{ascending:false});
+ const r=await supabaseClient.from("ride_offers").select("id,driver_id,offered_fare_dzd,message,status,created_at").eq("request_id",activeRequestId).order("created_at",{ascending:false});
  if(r.error){notify("تعذر تحميل عروض السائقين: "+r.error.message);return}
  const host=$("#offers-list");if(!host)return;
  const offers=r.data||[];
  if(!offers.length){host.innerHTML='<p class="offers-empty">لم تصل عروض بعد. سنبحث تلقائياً كل عدة ثوانٍ.</p>';return}
  host.innerHTML='<h3>عروض السائقين</h3>'+offers.map(o=>'<div class="offer-row"><div><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong><small>سائق معتمد · '+(o.status==="pending"?"بانتظار اختيارك":o.status==="accepted"?"تم قبول العرض":"غير متاح")+'</small></div>'+(o.status==="pending"?'<button type="button" class="offer-accept" data-offer-id="'+o.id+'">اختر هذا العرض</button>':'')+'</div>').join("");
  host.querySelectorAll("[data-offer-id]").forEach(b=>b.addEventListener("click",async()=>{
-  b.disabled=true;const a=await supabase.rpc("customer_accept_ride_offer",{p_offer_id:b.dataset.offerId});
+  b.disabled=true;const a=await supabaseClient.rpc("customer_accept_ride_offer",{p_offer_id:b.dataset.offerId});
   if(a.error){b.disabled=false;notify("تعذر قبول العرض: "+a.error.message);return}
   stopOfferPolling();host.innerHTML='<p class="offers-empty">تم قبول العرض! السائق سيبدأ بالتوجه إليك.</p>';notify("تم تأكيد الرحلة بالسعر المتفق عليه.");
  }));
@@ -338,7 +338,7 @@ async function loadCustomerLiveRide(){
  const card=$("#live-ride-card");if(!card||!user||profile?.account_role!=="customer"||liveRideBusy)return;
  liveRideBusy=true;
  try{
-  const q=await supabase.from("rides").select("id,status,driver_id,final_fare_dzd,ride_requests(pickup_label,destination_label,pickup_lat,pickup_lng,destination_lat,destination_lng)")
+  const q=await supabaseClient.from("rides").select("id,status,driver_id,final_fare_dzd,ride_requests(pickup_label,destination_label,pickup_lat,pickup_lng,destination_lat,destination_lng)")
    .eq("customer_id",user.id).in("status",["accepted","driver_arriving","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(q.error){$("#live-ride-status").textContent="تعذر تحديث موقع الرحلة الآن.";card.hidden=false;return;}
   if(!q.data){card.hidden=true;return;}
@@ -351,7 +351,7 @@ async function loadCustomerLiveRide(){
    liveRideMap=L.map("customer-live-map",{zoomControl:true,scrollWheelZoom:false}).setView([36.263,6.693],12);
    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveRideMap);
   }
-  const loc=await supabase.from("driver_locations").select("latitude,longitude,heading,updated_at").eq("driver_id",ride.driver_id).maybeSingle();
+  const loc=await supabaseClient.from("driver_locations").select("latitude,longitude,heading,updated_at").eq("driver_id",ride.driver_id).maybeSingle();
   if(loc.error){$("#live-driver-updated").textContent="بانتظار إتاحة موقع السائق…";return;}
   if(loc.data){
    const p=loc.data,point=[Number(p.latitude),Number(p.longitude)];
@@ -380,14 +380,14 @@ async function loadCustomerHistory(){
  const host=$("#customer-ride-history");if(!host)return;
  if(!user){host.innerHTML='<p class="history-empty">سجّل الدخول لعرض رحلاتك.</p>';return;}
  host.innerHTML='<p class="history-empty">جارٍ تحميل الرحلات…</p>';
- const r=await supabase.from("ride_requests")
+ const r=await supabaseClient.from("ride_requests")
   .select("id,pickup_label,destination_label,status,created_at,estimated_fare_dzd,customer_offer_dzd,rides(id,status,final_fare_dzd,completed_at,driver_id)")
   .eq("customer_id",user.id).order("created_at",{ascending:false}).limit(12);
  if(r.error){host.innerHTML='<p class="history-empty">تعذر تحميل الرحلات الآن. اضغط تحديث للمحاولة مجدداً.</p>';return;}
  const rows=r.data||[];
  if(!rows.length){host.innerHTML='<p class="history-empty">لا توجد رحلات بعد. عندما تطلب أول رحلة ستظهر هنا.</p>';return;}
  const rideIds=rows.map(x=>(Array.isArray(x.rides)?x.rides[0]:x.rides)?.id).filter(Boolean);
- const ratings=rideIds.length?await supabase.from("ride_ratings").select("ride_id,score").eq("customer_id",user.id).in("ride_id",rideIds):{data:[],error:null};
+ const ratings=rideIds.length?await supabaseClient.from("ride_ratings").select("ride_id,score").eq("customer_id",user.id).in("ride_id",rideIds):{data:[],error:null};
  const rated=new Set((ratings.data||[]).map(x=>x.ride_id));
  const labels={requested:"تم استلام الطلب",searching:"نبحث عن سائق",matched:"تم العثور على سائق",accepted:"تم قبول الرحلة",driver_arriving:"السائق في الطريق إليك",in_progress:"الرحلة جارية",completed:"مكتملة",cancelled:"ملغاة",expired:"انتهت المهلة"};
  host.innerHTML=rows.map(x=>{
@@ -403,7 +403,7 @@ async function loadCustomerHistory(){
   const reason=prompt("سبب إلغاء الرحلة (اختياري):")||"إلغاء من الراكب";
   if(!confirm("هل تريد إلغاء الرحلة فعلاً؟"))return;
   button.disabled=true;
-  const cancelled=await supabase.rpc("customer_cancel_ride",{p_ride_id:button.dataset.cancelRide,p_reason:reason});
+  const cancelled=await supabaseClient.rpc("customer_cancel_ride",{p_ride_id:button.dataset.cancelRide,p_reason:reason});
   if(cancelled.error){button.disabled=false;return notify("تعذر إلغاء الرحلة: "+cancelled.error.message);}
   notify("تم إلغاء الرحلة وإبلاغ النظام.");await loadCustomerHistory();await loadCustomerLiveRide();
  }));
@@ -412,7 +412,7 @@ async function loadCustomerHistory(){
   if(!rideRow?.driver_id)return notify("تعذر تحديد السائق لهذه الرحلة.");
   const score=Number(host.querySelector('[data-rating-score="'+rideId+'"]').value),comment=host.querySelector('[data-rating-comment="'+rideId+'"]').value.trim();
   button.disabled=true;
-  const saved=await supabase.from("ride_ratings").insert({ride_id:rideId,customer_id:user.id,driver_id:rideRow.driver_id,score,comment:comment||null});
+  const saved=await supabaseClient.from("ride_ratings").insert({ride_id:rideId,customer_id:user.id,driver_id:rideRow.driver_id,score,comment:comment||null});
   if(saved.error){button.disabled=false;return notify("تعذر حفظ التقييم: "+saved.error.message);}
   notify("شكراً لك، تم إرسال تقييمك للسائق.");await loadCustomerHistory();
  }));
@@ -422,8 +422,8 @@ $("#refresh-history")?.addEventListener("click",loadCustomerHistory);
 async function loadDriverStats(){
  const host=$(".earnings-card");if(!host||!user)return;
  const [r,ratingRows]=await Promise.all([
-  supabase.from("rides").select("final_fare_dzd,completed_at").eq("driver_id",user.id).eq("status","completed").order("completed_at",{ascending:false}).limit(500),
-  supabase.from("ride_ratings").select("score").eq("driver_id",user.id)
+  supabaseClient.from("rides").select("final_fare_dzd,completed_at").eq("driver_id",user.id).eq("status","completed").order("completed_at",{ascending:false}).limit(500),
+  supabaseClient.from("ride_ratings").select("score").eq("driver_id",user.id)
  ]);
  if(r.error){host.innerHTML='<div class="earnings-label"><span>ملخص نشاطك</span></div><p>تعذر تحميل الإحصائيات حالياً.</p>';return;}
  const scores=ratingRows.data||[],average=scores.length?scores.reduce((sum,x)=>sum+Number(x.score||0),0)/scores.length:Number(driver?.rating||0);
@@ -440,43 +440,43 @@ async function loadDriverStats(){
 function pendingDriver(status){const text={pending:"طلبك قيد مراجعة الإدارة",rejected:"تم رفض الطلب. تواصل مع الإدارة.",blocked:"تم إيقاف حساب السائق."};$(".request-card").innerHTML='<div class="ride-complete"><div class="dialog-success-icon">…</div><span class="section-kicker">حالة حساب السائق</span><h2>'+ (text[status]||text.pending)+'</h2><p class="heading-subtitle">لن تستقبل الرحلات حتى اعتماد السائق والمركبة.</p></div>';$("#online-toggle").disabled=true;$("#online-toggle").setAttribute("aria-pressed","false");$("#online-toggle").querySelector("span:nth-child(2)").textContent="بانتظار الاعتماد"}
 async function loadDriver(){
  if(!user||profile?.account_role!=="driver")return;
- const d=await supabase.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;
+ const d=await supabaseClient.from("driver_profiles").select("*").eq("user_id",user.id).maybeSingle();driver=d.data;
  if(!driver||driver.verification_status!=="approved"){stopTracking();pendingDriver(driver?.verification_status||"pending");return}
  ensureDriverSubscriptionPanel();await loadDriverSubscription();
  await loadDriverStats();
  $("#online-toggle").disabled=false;$("#online-toggle").setAttribute("aria-pressed",String(driver.is_online));$("#online-toggle").classList.toggle("off",!driver.is_online);$("#online-toggle").querySelector("span:nth-child(2)").textContent=driver.is_online?"متصل لاستقبال الطلبات":"غير متصل";if(driver.is_online)startTracking();else stopTracking();
- const vehicleInfo=await supabase.from("vehicles").select("service_category,truck_size,payload_capacity_kg").eq("driver_id",user.id).maybeSingle();
+ const vehicleInfo=await supabaseClient.from("vehicles").select("service_category,truck_size,payload_capacity_kg").eq("driver_id",user.id).maybeSingle();
  if(vehicleInfo.data?.service_category==="truck"){await loadTruckDriverRequests();if(poll)clearInterval(poll);poll=setInterval(()=>{if(driver?.is_online)loadTruckDriverRequests()},12000);return;}
  await loadActiveRide();if(!activeRide&&driver.is_online)await loadRequests();
  if(poll)clearInterval(poll);poll=setInterval(async()=>{if(driver?.is_online){await loadActiveRide();if(!activeRide)await loadRequests()}},12000);
 }
 async function loadRequests(){
- const r=await supabase.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type,pricing_mode,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
+ const r=await supabaseClient.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type,pricing_mode,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
  if(r.error)return notify("تعذر تحميل الطلبات: "+r.error.message);
  const card=$(".request-card");if(!r.data?.length){card.innerHTML='<div class="ride-complete"><span class="section-kicker">لا توجد طلبات حاليًا</span><h2>أنت متصل وجاهز</h2><p class="heading-subtitle">ستظهر طلبات الركاب هنا.</p></div>';return}
  const x=r.data[0],neg=x.pricing_mode==="negotiable";
- const existing=neg?await supabase.from("ride_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle():{data:null,error:null};
+ const existing=neg?await supabaseClient.from("ride_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle():{data:null,error:null};
  if(existing.error)return notify("تعذر التحقق من عرضك: "+existing.error.message);
  const offerUI=neg?(existing.data?'<p class="offers-empty">أرسلت عرضاً بقيمة '+Number(existing.data.offered_fare_dzd).toLocaleString("ar-DZ")+' دج. '+(existing.data.status==="pending"?"بانتظار رد الراكب.":"حالة العرض: "+existing.data.status)+'</p>':'<div class="driver-offer-box"><label>السعر الذي تعرضه (دج)<input id="driver-offer-price" type="number" min="50" max="100000" step="50" inputmode="numeric" value="'+Number(x.customer_offer_dzd||x.estimated_fare_dzd||0)+'"></label><button class="accept-button" id="send-offer" style="width:100%">إرسال عرض السعر</button></div>'):'<button class="accept-button" id="accept-live" style="width:100%">قبول الرحلة ←</button>';
  card.innerHTML='<div class="request-title"><div><span class="section-kicker">طلب رحلة حقيقي</span><h2>'+(neg?"الراكب يقترح سعراً":"طلب جديد")+'</h2></div><span class="request-timer">مباشر</span></div><div class="request-route"><div class="route-step"><span class="route-dot start"></span><span><small>الانطلاق</small><strong>'+esc(x.pickup_label)+'</strong></span></div><div class="request-route-line"></div><div class="route-step"><span class="route-dot end"></span><span><small>الوجهة</small><strong>'+esc(x.destination_label)+'</strong></span></div></div><div class="request-details"><span>'+Number(x.estimated_distance_km||0).toFixed(1)+' كم · '+(x.estimated_duration_min||"—")+' دقيقة</span><span>'+esc(carNames[x.service_type])+'</span></div><div class="request-price"><span>'+(neg?"سعر الراكب المقترح":"السعر التقديري")+'</span><strong>'+Number((neg?x.customer_offer_dzd:x.estimated_fare_dzd)||0).toLocaleString("ar-DZ")+' <small>دج</small></strong></div>'+offerUI;
- if(neg&&!existing.data)$("#send-offer").addEventListener("click",async()=>{const price=Number($("#driver-offer-price").value);if(!Number.isFinite(price)||price<50||price>100000)return notify("أدخل سعراً بين 50 و100000 دج.");const b=$("#send-offer");b.disabled=true;const a=await supabase.from("ride_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});b.disabled=false;if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرضك للراكب.");await loadRequests()});
- if(!neg)$("#accept-live").addEventListener("click",async()=>{const a=await supabase.rpc("driver_accept_ride_request",{p_request_id:x.id});if(a.error)return notify("تعذر قبول الرحلة: "+a.error.message);notify("تم قبول الرحلة.");await loadActiveRide()});
+ if(neg&&!existing.data)$("#send-offer").addEventListener("click",async()=>{const price=Number($("#driver-offer-price").value);if(!Number.isFinite(price)||price<50||price>100000)return notify("أدخل سعراً بين 50 و100000 دج.");const b=$("#send-offer");b.disabled=true;const a=await supabaseClient.from("ride_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});b.disabled=false;if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرضك للراكب.");await loadRequests()});
+ if(!neg)$("#accept-live").addEventListener("click",async()=>{const a=await supabaseClient.rpc("driver_accept_ride_request",{p_request_id:x.id});if(a.error)return notify("تعذر قبول الرحلة: "+a.error.message);notify("تم قبول الرحلة.");await loadActiveRide()});
 }
 async function loadActiveRide(){
- const r=await supabase.from("rides").select("id,status,ride_requests(pickup_label,destination_label,estimated_fare_dzd)").eq("driver_id",user.id).in("status",["accepted","driver_arriving","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const r=await supabaseClient.from("rides").select("id,status,ride_requests(pickup_label,destination_label,estimated_fare_dzd)").eq("driver_id",user.id).in("status",["accepted","driver_arriving","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(r.error)return;activeRide=r.data;if(!activeRide)return;
  const x=activeRide,req=x.ride_requests||{},steps={accepted:["توجه إلى الراكب","driver_arriving","وصلت إلى الراكب"],driver_arriving:["ابدأ الرحلة بعد صعود الراكب","in_progress","بدء الرحلة"],in_progress:["أكمل الرحلة عند الوصول","completed","إنهاء الرحلة"]},s=steps[x.status];
  $(".request-card").innerHTML='<div class="request-title"><div><span class="section-kicker">رحلة جارية</span><h2>'+s[0]+'</h2></div></div><div class="request-route"><div class="route-step"><span class="route-dot start"></span><span><small>الانطلاق</small><strong>'+esc(req.pickup_label)+'</strong></span></div><div class="request-route-line"></div><div class="route-step"><span class="route-dot end"></span><span><small>الوجهة</small><strong>'+esc(req.destination_label)+'</strong></span></div></div><div class="request-price"><span>السعر التقديري</span><strong>'+Number(req.estimated_fare_dzd||0).toLocaleString("ar-DZ")+' دج</strong></div><button class="accept-button" id="advance-ride" style="width:100%">'+s[2]+' ✓</button>';
- $("#advance-ride").addEventListener("click",async()=>{const u=await supabase.rpc("driver_update_ride_status",{p_ride_id:x.id,p_new_status:s[1]});if(u.error)return notify("تعذر تحديث الرحلة: "+u.error.message);notify(s[1]==="completed"?"تم إنهاء الرحلة.":"تم تحديث حالة الرحلة.");activeRide=null;await loadDriver()});
+ $("#advance-ride").addEventListener("click",async()=>{const u=await supabaseClient.rpc("driver_update_ride_status",{p_ride_id:x.id,p_new_status:s[1]});if(u.error)return notify("تعذر تحديث الرحلة: "+u.error.message);notify(s[1]==="completed"?"تم إنهاء الرحلة.":"تم تحديث حالة الرحلة.");activeRide=null;await loadDriver()});
 }
 $("#online-toggle").addEventListener("click",async()=>{
  if(!user||profile?.account_role!=="driver"||driver?.verification_status!=="approved")return notify("هذه الخاصية للسائقين المعتمدين فقط.");
  const next=$("#online-toggle").getAttribute("aria-pressed")!=="true";$("#online-toggle").disabled=true;
- const r=await supabase.rpc("driver_set_availability",{p_online:next});$("#online-toggle").disabled=false;
+ const r=await supabaseClient.rpc("driver_set_availability",{p_online:next});$("#online-toggle").disabled=false;
  if(r.error)return notify("تعذر تغيير حالة الاتصال: "+r.error.message);
  if(next)startTracking();else stopTracking();await loadDriver();notify(next?"أنت متصل لاستقبال الرحلات.":"تم إيقاف استقبال الرحلات.");
 });
-function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=navigator.geolocation.watchPosition(async p=>{if(!user||!driver?.is_online)return;const c=p.coords;const r=await supabase.from("driver_locations").upsert({driver_id:user.id,latitude:c.latitude,longitude:c.longitude,heading:c.heading,updated_at:new Date().toISOString()});if(r.error)console.warn(r.error.message)},e=>notify("تعذر تحديث موقع السائق: "+e.message),{enableHighAccuracy:true,maximumAge:8000,timeout:15000})}
+function startTracking(){if(!navigator.geolocation||watch!==null)return;watch=navigator.geolocation.watchPosition(async p=>{if(!user||!driver?.is_online)return;const c=p.coords;const r=await supabaseClient.from("driver_locations").upsert({driver_id:user.id,latitude:c.latitude,longitude:c.longitude,heading:c.heading,updated_at:new Date().toISOString()});if(r.error)console.warn(r.error.message)},e=>notify("تعذر تحديث موقع السائق: "+e.message),{enableHighAccuracy:true,maximumAge:8000,timeout:15000})}
 function stopTracking(){if(watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;if(poll)clearInterval(poll);poll=null}
 $("#more-cars").addEventListener("click",()=>{$(".vehicle-list")?.scrollIntoView({behavior:"smooth",block:"center"});$(".vehicle-option")?.focus();});
 $("[data-review]").forEach(b=>b.addEventListener("click",()=>{if(profile?.account_role!=="admin")return notify("هذه الخاصية للإدارة فقط.");loadDriverApprovalQueue();$("#soula-driver-approvals")?.scrollIntoView({behavior:"smooth"});}));
@@ -516,22 +516,22 @@ if(mainEl){
  mainEl.append(marketPanel);
 }
 $$(".role-button").forEach(b=>{if(b.dataset.view==="truck"||b.dataset.view==="market")b.addEventListener("click",()=>{if(!user)return openAuth();panel(b.dataset.view);if(b.dataset.view==="market")loadMarketplace();});});
-$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();if(profile?.account_status!=="active")return notify("حسابك بانتظار موافقة الإدارة.");const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية قبل طلب النقل.");const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabase.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
-async function loadTruckOffers(id){const host=$("#truck-offers");const r=await supabase.from("truck_offers").select("id,driver_id,offered_fare_dzd,message,status").eq("request_id",id).order("created_at",{ascending:false});if(r.error){host.textContent=r.error.message;return;}host.innerHTML="<h3>عروض السائقين</h3>"+(r.data||[]).map(o=>'<div class="offer-row"><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong>'+(o.status==="pending"?'<button class="offer-accept" data-truck-offer="'+o.id+'">قبول العرض</button>':esc(o.status))+'</div>').join("");host.querySelectorAll("[data-truck-offer]").forEach(b=>b.onclick=async()=>{const a=await supabase.rpc("customer_accept_truck_offer",{p_offer_id:b.dataset.truckOffer});if(a.error)return notify(a.error.message);notify("تم قبول عرض الشاحنة.");loadTruckOffers(id);});}
+$("#truck-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!user)return openAuth();if(profile?.account_status!=="active")return notify("حسابك بانتظار موافقة الإدارة.");const identity=await supabaseClient.from("customer_identity_verifications").select("status").eq("user_id",user.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية قبل طلب النقل.");const p=await geocode($("#truck-pickup").value),d=await geocode($("#truck-destination").value);const r=await supabaseClient.from("truck_requests").insert({customer_id:user.id,pickup_label:$("#truck-pickup").value,pickup_lat:p.lat,pickup_lng:p.lng,destination_label:$("#truck-destination").value,destination_lat:d.lat,destination_lng:d.lng,truck_size:$("#truck-size").value,payload_capacity_kg:Number($("#truck-capacity").value),cargo_description:$("#truck-cargo").value,scheduled_at:new Date($("#truck-date").value).toISOString(),customer_offer_dzd:Number($("#truck-price").value)}).select("id").single();if(r.error)return notify("تعذر نشر الطلب: "+r.error.message);notify("تم نشر طلب الشاحنة. ستظهر عروض السائقين هنا.");loadTruckOffers(r.data.id);});
+async function loadTruckOffers(id){const host=$("#truck-offers");const r=await supabaseClient.from("truck_offers").select("id,driver_id,offered_fare_dzd,message,status").eq("request_id",id).order("created_at",{ascending:false});if(r.error){host.textContent=r.error.message;return;}host.innerHTML="<h3>عروض السائقين</h3>"+(r.data||[]).map(o=>'<div class="offer-row"><strong>'+Number(o.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</strong>'+(o.status==="pending"?'<button class="offer-accept" data-truck-offer="'+o.id+'">قبول العرض</button>':esc(o.status))+'</div>').join("");host.querySelectorAll("[data-truck-offer]").forEach(b=>b.onclick=async()=>{const a=await supabaseClient.rpc("customer_accept_truck_offer",{p_offer_id:b.dataset.truckOffer});if(a.error)return notify(a.error.message);notify("تم قبول عرض الشاحنة.");loadTruckOffers(id);});}
 $("#market-form")?.addEventListener("submit",async e=>{
  e.preventDefault();if(!user)return openAuth();if(profile?.account_status!=="active")return notify("حسابك بانتظار موافقة الإدارة قبل نشر الإعلانات.");const b=e.currentTarget.querySelector("button[type=submit]");b.disabled=true;
  try{
   let imagePath=null;const file=$("#market-image")?.files?.[0];
   if(file){const paths=await uploadPublicImages([file],"soula-marketplace-images",1);imagePath=publicImageUrl("soula-marketplace-images",paths[0]);}
-  const r=await supabase.from("marketplace_ads").insert({owner_id:user.id,ad_type:$("#market-type").value,title:$("#market-title").value.trim(),category:$("#market-category").value.trim(),description:$("#market-description").value.trim(),price_dzd:$("#market-price").value?Number($("#market-price").value):null,contact_phone:$("#market-phone").value.trim()||profile?.phone,image_path:imagePath,status:"pending"});
+  const r=await supabaseClient.from("marketplace_ads").insert({owner_id:user.id,ad_type:$("#market-type").value,title:$("#market-title").value.trim(),category:$("#market-category").value.trim(),description:$("#market-description").value.trim(),price_dzd:$("#market-price").value?Number($("#market-price").value):null,contact_phone:$("#market-phone").value.trim()||profile?.phone,image_path:imagePath,status:"pending"});
   if(r.error)throw r.error;e.target.reset();notify("تم إرسال الإعلان للمراجعة قبل النشر.");
  }catch(err){notify("تعذر إرسال الإعلان: "+err.message)}finally{b.disabled=false}
 });
 async function loadMarketplace(){
- const r=await supabase.from("marketplace_ads").select("id,owner_id,ad_type,title,description,category,price_dzd,contact_phone,image_path,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);
+ const r=await supabaseClient.from("marketplace_ads").select("id,owner_id,ad_type,title,description,category,price_dzd,contact_phone,image_path,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(40);
  const host=$("#market-list");if(r.error){host.textContent="تعذر تحميل الإعلانات.";return;}
  const ids=[...new Set((r.data||[]).map(a=>a.owner_id))];
- const pr=ids.length?await supabase.from("user_presence").select("user_id,is_online,last_seen_at").in("user_id",ids):{data:[]};
+ const pr=ids.length?await supabaseClient.from("user_presence").select("user_id,is_online,last_seen_at").in("user_id",ids):{data:[]};
  const online=new Set((pr.data||[]).filter(x=>x.is_online&&Date.now()-new Date(x.last_seen_at).getTime()<90000).map(x=>x.user_id));
  host.innerHTML=(r.data||[]).map(a=>{
   const badge=online.has(a.owner_id)?"🟢 صاحب الإعلان متصل":"⚪ غير متصل حالياً";
@@ -563,15 +563,15 @@ async function ensureIdentityWidget(){
    e.preventDefault();const b=e.currentTarget.querySelector("button"),fullName=$("#complete-full-name").value.trim(),phone=$("#complete-phone").value.trim();
    if(fullName.length<2||phone.replace(/\D/g,"").length<8)return notify("أدخل الاسم الكامل ورقم هاتف صحيح.");
    b.disabled=true;b.textContent="جارٍ الحفظ…";
-   const u=await supabase.from("profiles").update({full_name:fullName,phone}).eq("id",user.id).select("id,full_name,phone,account_role,account_status,preferred_language").maybeSingle();
+   const u=await supabaseClient.from("profiles").update({full_name:fullName,phone}).eq("id",user.id).select("id,full_name,phone,account_role,account_status,preferred_language").maybeSingle();
    b.disabled=false;b.textContent="حفظ البيانات";
    if(u.error)return notify("تعذر حفظ البيانات: "+u.error.message);
    if(!u.data)return notify("لم يتم حفظ البيانات. تحقق من رقم الهاتف أو تواصل مع الإدارة.");
-   profile=u.data;await supabase.rpc("activate_soula_customer_account");updateAccountUI();notify("تم حفظ بياناتك.");await ensureIdentityWidget();
+   profile=u.data;await supabaseClient.rpc("activate_soula_customer_account");updateAccountUI();notify("تم حفظ بياناتك.");await ensureIdentityWidget();
   });
   return;
  }
- const r=await supabase.from("customer_identity_verifications").select("status,document_type,review_note").eq("user_id",user.id).maybeSingle();
+ const r=await supabaseClient.from("customer_identity_verifications").select("status,document_type,review_note").eq("user_id",user.id).maybeSingle();
  if(r.error){
   host.textContent="تعذر تحميل حالة الوثيقة: "+r.error.message;
   setAccountAlert("danger","تعذر التحقق من الهوية","اضغط لمعاودة فتح الملف الشخصي ثم أعد المحاولة.");
@@ -619,8 +619,8 @@ function ensureAdminPanels(){
 async function loadSubscriptionAdmin(){
  const editor=$("#subscription-plan-editor"),queue=$("#subscription-payment-queue");if(!editor||!queue)return;
  const [plans,payments]=await Promise.all([
-  supabase.from("driver_subscription_plans").select("code,label,duration_months,price_dzd,is_active").order("duration_months",{ascending:true,nullsFirst:false}),
-  supabase.from("driver_subscription_payment_requests").select("id,driver_id,plan_code,amount_dzd,payment_method,transaction_reference,status,submitted_at").eq("status","pending").order("submitted_at").limit(40)
+  supabaseClient.from("driver_subscription_plans").select("code,label,duration_months,price_dzd,is_active").order("duration_months",{ascending:true,nullsFirst:false}),
+  supabaseClient.from("driver_subscription_payment_requests").select("id,driver_id,plan_code,amount_dzd,payment_method,transaction_reference,status,submitted_at").eq("status","pending").order("submitted_at").limit(40)
  ]);
  if(plans.error){editor.textContent="تعذر تحميل الخطط: "+plans.error.message;return;}
  editor.innerHTML="";
@@ -631,13 +631,13 @@ async function loadSubscriptionAdmin(){
  editor.querySelectorAll("[data-save-plan]").forEach(b=>b.onclick=async()=>{
   const code=b.dataset.savePlan,price=Number(editor.querySelector('[data-plan-price="'+code+'"]').value),active=editor.querySelector('[data-plan-active="'+code+'"]').checked;
   if(!Number.isFinite(price)||price<0)return notify("أدخل سعراً صحيحاً.");
-  b.disabled=true;const u=await supabase.from("driver_subscription_plans").update({price_dzd:price,is_active:active,updated_at:new Date().toISOString(),updated_by:user.id}).eq("code",code);
+  b.disabled=true;const u=await supabaseClient.from("driver_subscription_plans").update({price_dzd:price,is_active:active,updated_at:new Date().toISOString(),updated_by:user.id}).eq("code",code);
   b.disabled=false;if(u.error)return notify("تعذر حفظ الخطة: "+u.error.message);notify("تم حفظ سعر الخطة.");loadSubscriptionAdmin();
  });
  if(payments.error){queue.textContent="تعذر تحميل طلبات التسديد: "+payments.error.message;return;}
  queue.innerHTML="";
  if(!payments.data?.length){queue.textContent="لا توجد طلبات تسديد معلقة.";return;}
- const ids=[...new Set(payments.data.map(p=>p.driver_id))],profiles=await supabase.from("profiles").select("id,full_name,phone").in("id",ids);
+ const ids=[...new Set(payments.data.map(p=>p.driver_id))],profiles=await supabaseClient.from("profiles").select("id,full_name,phone").in("id",ids);
  for(const p of payments.data){
   const person=(profiles.data||[]).find(x=>x.id===p.driver_id)||{},row=document.createElement("article");row.className="offer-row";
   const info=document.createElement("div");info.innerHTML='<strong>'+esc(person.full_name||"سائق")+' · '+Number(p.amount_dzd).toLocaleString("ar-DZ")+' دج</strong><small>'+esc(p.plan_code)+' · '+esc(p.payment_method)+' · '+esc(p.transaction_reference)+'</small>';row.append(info);
@@ -648,14 +648,14 @@ async function loadSubscriptionAdmin(){
 }
 async function reviewSubscriptionPayment(p,approved){
  if(approved){
-  const plan=await supabase.from("driver_subscription_plans").select("duration_months").eq("code",p.plan_code).single();
+  const plan=await supabaseClient.from("driver_subscription_plans").select("duration_months").eq("code",p.plan_code).single();
   if(plan.error)return notify(plan.error.message);
   const start=new Date(),expiry=plan.data.duration_months?new Date(start):null;
   if(expiry)expiry.setMonth(expiry.getMonth()+Number(plan.data.duration_months));
-  const sub=await supabase.from("driver_subscriptions").upsert({driver_id:p.driver_id,plan_code:p.plan_code,status:"active",started_at:start.toISOString(),expires_at:expiry?.toISOString()||null,is_exempt:false,updated_at:start.toISOString()},{onConflict:"driver_id"});
+  const sub=await supabaseClient.from("driver_subscriptions").upsert({driver_id:p.driver_id,plan_code:p.plan_code,status:"active",started_at:start.toISOString(),expires_at:expiry?.toISOString()||null,is_exempt:false,updated_at:start.toISOString()},{onConflict:"driver_id"});
   if(sub.error)return notify("تعذر تفعيل الاشتراك: "+sub.error.message);
  }
- const u=await supabase.from("driver_subscription_payment_requests").update({status:approved?"approved":"rejected",reviewed_at:new Date().toISOString(),reviewed_by:user.id,admin_note:approved?"تم تأكيد التسديد": "لم يتم تأكيد التسديد"}).eq("id",p.id).eq("status","pending");
+ const u=await supabaseClient.from("driver_subscription_payment_requests").update({status:approved?"approved":"rejected",reviewed_at:new Date().toISOString(),reviewed_by:user.id,admin_note:approved?"تم تأكيد التسديد": "لم يتم تأكيد التسديد"}).eq("id",p.id).eq("status","pending");
  if(u.error)return notify("تعذر حفظ المراجعة: "+u.error.message);
  notify(approved?"تم تأكيد التسديد وتفعيل الاشتراك.":"تم رفض طلب التسديد.");loadSubscriptionAdmin();
 }
@@ -666,9 +666,9 @@ function ensureDriverSubscriptionPanel(){
  host.append(card);
 }
 async function loadDriverSubscription(){
- const plans=await supabase.from("driver_subscription_plans").select("code,label,duration_months,price_dzd").eq("is_active",true).order("duration_months",{ascending:true,nullsFirst:false});
- const current=await supabase.from("driver_subscriptions").select("plan_code,status,expires_at,is_exempt").eq("driver_id",user.id).maybeSingle();
- const requests=await supabase.from("driver_subscription_payment_requests").select("plan_code,amount_dzd,payment_method,status,submitted_at").eq("driver_id",user.id).order("submitted_at",{ascending:false}).limit(5);
+ const plans=await supabaseClient.from("driver_subscription_plans").select("code,label,duration_months,price_dzd").eq("is_active",true).order("duration_months",{ascending:true,nullsFirst:false});
+ const current=await supabaseClient.from("driver_subscriptions").select("plan_code,status,expires_at,is_exempt").eq("driver_id",user.id).maybeSingle();
+ const requests=await supabaseClient.from("driver_subscription_payment_requests").select("plan_code,amount_dzd,payment_method,status,submitted_at").eq("driver_id",user.id).order("submitted_at",{ascending:false}).limit(5);
  const status=$("#driver-subscription-status"),currentHost=$("#driver-subscription-current"),host=$("#driver-subscription-plans"),history=$("#driver-subscription-history");
  if(current.error||plans.error){status.textContent="تعذر تحميل الاشتراك";host.textContent=current.error?.message||plans.error?.message;return;}
  const sub=current.data;status.textContent=sub?.is_exempt?"معفى":sub?.status==="active"?"مفعل":sub?.status==="trial"?"تجريبي":"مجاني عند الإطلاق";
@@ -684,7 +684,7 @@ async function loadDriverSubscription(){
   const plan=plans.data.find(p=>p.code===selected.value);if(!plan||Number(plan.price_dzd)<=0)return notify("لم تحدد الإدارة سعر هذه الخطة بعد.");
   const reference=$("#subscription-payment-reference").value.trim();if(!reference)return notify("أدخل مرجع عملية الدفع.");
   const b=e.submitter;b.disabled=true;
-  const ins=await supabase.from("driver_subscription_payment_requests").insert({driver_id:user.id,plan_code:plan.code,amount_dzd:plan.price_dzd,payment_method:$("#subscription-payment-method").value,transaction_reference:reference});
+  const ins=await supabaseClient.from("driver_subscription_payment_requests").insert({driver_id:user.id,plan_code:plan.code,amount_dzd:plan.price_dzd,payment_method:$("#subscription-payment-method").value,transaction_reference:reference});
   b.disabled=false;if(ins.error)return notify("تعذر إرسال طلب التسديد: "+ins.error.message);
   e.target.reset();notify("وصل طلب التسديد. سيُفعّل الاشتراك بعد مراجعة الإدارة.");loadDriverSubscription();
  };
@@ -696,11 +696,11 @@ async function loadAdminOverview(){
  if(!user||profile?.account_role!=="admin")return;
  const start=new Date();start.setHours(0,0,0,0);
  const [allRides,onlineDrivers,activeRides,todayRevenue,recent]=await Promise.all([
-  supabase.from("rides").select("id",{count:"exact",head:true}),
-  supabase.from("driver_profiles").select("user_id",{count:"exact",head:true}).eq("verification_status","approved").eq("is_online",true),
-  supabase.from("rides").select("id",{count:"exact",head:true}).in("status",["accepted","driver_arriving","in_progress"]),
-  supabase.from("rides").select("final_fare_dzd").eq("status","completed").gte("completed_at",start.toISOString()),
-  supabase.from("rides").select("id,status,final_fare_dzd,created_at,customer_id,driver_id,ride_requests(pickup_label,destination_label)").order("created_at",{ascending:false}).limit(adminShowAllRides?50:8)
+  supabaseClient.from("rides").select("id",{count:"exact",head:true}),
+  supabaseClient.from("driver_profiles").select("user_id",{count:"exact",head:true}).eq("verification_status","approved").eq("is_online",true),
+  supabaseClient.from("rides").select("id",{count:"exact",head:true}).in("status",["accepted","driver_arriving","in_progress"]),
+  supabaseClient.from("rides").select("final_fare_dzd").eq("status","completed").gte("completed_at",start.toISOString()),
+  supabaseClient.from("rides").select("id,status,final_fare_dzd,created_at,customer_id,driver_id,ride_requests(pickup_label,destination_label)").order("created_at",{ascending:false}).limit(adminShowAllRides?50:8)
  ]);
  if(metrics.rides)metrics.rides.textContent=allRides.error?"—":Number(allRides.count||0).toLocaleString("ar-DZ");
  if(metrics.drivers)metrics.drivers.textContent=onlineDrivers.error?"—":Number(onlineDrivers.count||0).toLocaleString("ar-DZ");
@@ -711,7 +711,7 @@ async function loadAdminOverview(){
  const rows=recent.data||[];
  if(!rows.length){host.innerHTML='<tr><td colspan="6">لا توجد رحلات مسجلة بعد.</td></tr>';return;}
  const ids=[...new Set(rows.flatMap(x=>[x.customer_id,x.driver_id]).filter(Boolean))];
- const people=ids.length?await supabase.from("profiles").select("id,full_name").in("id",ids):{data:[]};
+ const people=ids.length?await supabaseClient.from("profiles").select("id,full_name").in("id",ids):{data:[]};
  const names=new Map((people.data||[]).map(x=>[x.id,x.full_name||"—"]));
  const labels={accepted:"مقبولة",driver_arriving:"السائق في الطريق",in_progress:"جارية",completed:"مكتملة",cancelled:"ملغاة",requested:"جديدة",searching:"بحث عن سائق",expired:"منتهية"};
  host.innerHTML=rows.map(x=>{
@@ -730,10 +730,10 @@ $("#admin-show-all-rides")?.addEventListener("click",async()=>{
 async function loadAdminRideRequests(){
  const host=$("#admin-ride-request-queue");if(!host||!user||profile?.account_role!=="admin")return;
  host.textContent="جارٍ تحديث طلبات الركاب…";
- const r=await supabase.from("ride_requests").select("id,customer_id,pickup_label,destination_label,estimated_distance_km,estimated_fare_dzd,customer_offer_dzd,service_type,status,created_at").in("status",["requested","searching"]).order("created_at",{ascending:false}).limit(50);
+ const r=await supabaseClient.from("ride_requests").select("id,customer_id,pickup_label,destination_label,estimated_distance_km,estimated_fare_dzd,customer_offer_dzd,service_type,status,created_at").in("status",["requested","searching"]).order("created_at",{ascending:false}).limit(50);
  if(r.error){host.textContent="تعذر تحميل طلبات الرحلات: "+r.error.message;return;}
  const rows=r.data||[];if(!rows.length){host.textContent="لا توجد طلبات رحلات جديدة حالياً. ستظهر هنا تلقائياً عند إرسالها.";return;}
- const ids=[...new Set(rows.map(x=>x.customer_id).filter(Boolean))];const people=ids.length?await supabase.from("profiles").select("id,full_name,phone").in("id",ids):{data:[],error:null};
+ const ids=[...new Set(rows.map(x=>x.customer_id).filter(Boolean))];const people=ids.length?await supabaseClient.from("profiles").select("id,full_name,phone").in("id",ids):{data:[],error:null};
  if(people.error){host.textContent="تعذر تحميل أسماء أصحاب الطلبات: "+people.error.message;return;}
  const names=new Map((people.data||[]).map(p=>[p.id,p]));host.innerHTML="";
  for(const x of rows){const p=names.get(x.customer_id)||{};const row=document.createElement("article");row.className="offer-row";const title=document.createElement("b");title.textContent=(p.full_name||"راكب")+(p.phone?" · "+p.phone:"");const route=document.createElement("p");route.textContent="من: "+(x.pickup_label||"غير محدد")+" — إلى: "+(x.destination_label||"غير محدد");const meta=document.createElement("small");meta.textContent=(x.service_type||"رحلة")+" · السعر المقترح: "+Number(x.customer_offer_dzd??x.estimated_fare_dzd??0).toLocaleString("ar-DZ")+" دج · "+new Date(x.created_at).toLocaleString("ar-DZ");row.append(title,route,meta);host.append(row);}
@@ -742,12 +742,12 @@ async function refreshAllAdminSections(){await Promise.allSettled([loadAdminOver
 async function loadAdminTools(){ensureAdminPanels();await refreshAllAdminSections();if(!adminOverviewTimer)adminOverviewTimer=setInterval(refreshAllAdminSections,15000);}
 async function loadIdentityQueue(){
  const host=$("#identity-queue");if(!host)return;
- const r=await supabase.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
+ const r=await supabaseClient.from("customer_identity_verifications").select("id,user_id,object_path,status,document_type,submitted_at").eq("status","pending").order("submitted_at",{ascending:true}).limit(30);
  if(r.error){host.textContent="تعذر تحميل طلبات الهوية: "+r.error.message;return;}
  if(!r.data?.length){host.textContent="لا توجد وثائق بانتظار المراجعة.";return;}
  host.innerHTML="";
  for(const item of r.data){
-  const signed=await supabase.storage.from("soula-identity-documents").createSignedUrl(item.object_path,180);
+  const signed=await supabaseClient.storage.from("soula-identity-documents").createSignedUrl(item.object_path,180);
   const card=document.createElement("article");card.className="market-item";
   const title=document.createElement("b");title.textContent=(item.document_type==="driver_license"?"رخصة سياقة":"بطاقة تعريف")+" · "+item.user_id.slice(0,8);
   card.append(title);
@@ -759,7 +759,7 @@ async function loadIdentityQueue(){
 }
 async function reviewIdentity(id,status){
  const note=status==="rejected"?(prompt("سبب الرفض (اختياري):")||""):null;
- const r=await supabase.from("customer_identity_verifications").update({status,reviewed_at:new Date().toISOString(),reviewed_by:user.id,review_note:note}).eq("id",id);
+ const r=await supabaseClient.from("customer_identity_verifications").update({status,reviewed_at:new Date().toISOString(),reviewed_by:user.id,review_note:note}).eq("id",id);
  if(r.error)return notify("تعذر حفظ المراجعة: "+r.error.message);
  notify(status==="approved"?"تم اعتماد وثيقة الهوية.":"تم رفض الوثيقة.");loadIdentityQueue();
 }
@@ -768,10 +768,10 @@ async function publishAdminAd(e){
  if(!title)return notify("أدخل عنوان الإعلان.");if(!file)return notify("اختر صورة أو فيديو للإعلان.");
  if(file.size>10*1024*1024)return notify("حجم الملف يتجاوز 10 ميغابايت.");
  const ext=file.name.split(".").pop().toLowerCase(),path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
- const up=await supabase.storage.from("soula-ad-media").upload(path,file,{upsert:false,contentType:file.type});if(up.error)return notify("تعذر رفع الإعلان: "+up.error.message);
- const url=supabase.storage.from("soula-ad-media").getPublicUrl(path).data.publicUrl;
- const r=await supabase.from("app_advertisements").insert({title,media_type:file.type.startsWith("video/")?"video":"image",media_path:url,target_url:$("#admin-ad-url").value.trim()||null,is_active:true,created_by:user.id});
- if(r.error){await supabase.storage.from("soula-ad-media").remove([path]);return notify("تعذر تسجيل الإعلان: "+r.error.message);}
+ const up=await supabaseClient.storage.from("soula-ad-media").upload(path,file,{upsert:false,contentType:file.type});if(up.error)return notify("تعذر رفع الإعلان: "+up.error.message);
+ const url=supabaseClient.storage.from("soula-ad-media").getPublicUrl(path).data.publicUrl;
+ const r=await supabaseClient.from("app_advertisements").insert({title,media_type:file.type.startsWith("video/")?"video":"image",media_path:url,target_url:$("#admin-ad-url").value.trim()||null,is_active:true,created_by:user.id});
+ if(r.error){await supabaseClient.storage.from("soula-ad-media").remove([path]);return notify("تعذر تسجيل الإعلان: "+r.error.message);}
  e.target.reset();notify("تم نشر الإعلان بنجاح.");await loadAdminAds();await loadAdBanner();
 }
 function adStoragePath(url){
@@ -779,12 +779,12 @@ function adStoragePath(url){
 }
 async function loadAdminAds(){
  const host=$("#admin-ad-list");if(!host)return;host.textContent="جارٍ تحميل الإعلانات…";
- const r=await supabase.from("app_advertisements").select("id,title,is_active,media_type,media_path,target_url,sort_order,created_at").order("created_at",{ascending:false}).limit(50);
+ const r=await supabaseClient.from("app_advertisements").select("id,title,is_active,media_type,media_path,target_url,sort_order,created_at").order("created_at",{ascending:false}).limit(50);
  if(r.error){host.textContent="تعذر تحميل الإعلانات: "+r.error.message;return;}
  if(!r.data?.length){host.textContent="لا توجد إعلانات حالياً.";return;}
  host.innerHTML=(r.data||[]).map(a=>'<div class="offer-row ad-admin-row" data-ad-row="'+a.id+'"><div class="ad-admin-info"><b>'+esc(a.title)+'</b><small>'+(a.media_type==="video"?"فيديو":"صورة")+" · "+(a.is_active?"نشط":"متوقف")+'</small></div><div class="ad-admin-actions"><button type="button" class="text-button" data-ad-edit="'+a.id+'">تعديل</button><button type="button" class="offer-accept" data-ad-toggle="'+a.id+'" data-active="'+a.is_active+'">'+(a.is_active?"إيقاف":"تفعيل")+'</button><button type="button" class="text-button danger-text" data-ad-delete="'+a.id+'">حذف</button></div></div>').join("");
  host.querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{
-  const next=b.dataset.active!=="true";const u=await supabase.from("app_advertisements").update({is_active:next}).eq("id",b.dataset.adToggle);
+  const next=b.dataset.active!=="true";const u=await supabaseClient.from("app_advertisements").update({is_active:next}).eq("id",b.dataset.adToggle);
   if(u.error)return notify("تعذر تغيير حالة الإعلان: "+u.error.message);notify(next?"تم تفعيل الإعلان.":"تم إيقاف الإعلان.");await loadAdminAds();await loadAdBanner();
  });
  host.querySelectorAll("[data-ad-edit]").forEach(b=>b.onclick=()=>editAdminAd(b.dataset.adEdit,r.data.find(a=>a.id===b.dataset.adEdit)));
@@ -800,26 +800,26 @@ function editAdminAd(id,ad){
   let media_path=ad.media_path,media_type=ad.media_type,newPath=null;
   if(file){
    const ext=file.name.split(".").pop().toLowerCase();newPath=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
-   const up=await supabase.storage.from("soula-ad-media").upload(newPath,file,{upsert:false,contentType:file.type});
+   const up=await supabaseClient.storage.from("soula-ad-media").upload(newPath,file,{upsert:false,contentType:file.type});
    if(up.error){save.disabled=false;save.textContent="حفظ التعديلات";return notify("تعذر رفع الوسيط الجديد: "+up.error.message);}
-   media_path=supabase.storage.from("soula-ad-media").getPublicUrl(newPath).data.publicUrl;media_type=file.type.startsWith("video/")?"video":"image";
+   media_path=supabaseClient.storage.from("soula-ad-media").getPublicUrl(newPath).data.publicUrl;media_type=file.type.startsWith("video/")?"video":"image";
   }
-  const u=await supabase.from("app_advertisements").update({title,target_url:target,media_path,media_type}).eq("id",id);
-  if(u.error){if(newPath)await supabase.storage.from("soula-ad-media").remove([newPath]);save.disabled=false;save.textContent="حفظ التعديلات";return notify("تعذر حفظ الإعلان: "+u.error.message);}
-  if(newPath){const oldPath=adStoragePath(ad.media_path);if(oldPath)await supabase.storage.from("soula-ad-media").remove([oldPath]);}
+  const u=await supabaseClient.from("app_advertisements").update({title,target_url:target,media_path,media_type}).eq("id",id);
+  if(u.error){if(newPath)await supabaseClient.storage.from("soula-ad-media").remove([newPath]);save.disabled=false;save.textContent="حفظ التعديلات";return notify("تعذر حفظ الإعلان: "+u.error.message);}
+  if(newPath){const oldPath=adStoragePath(ad.media_path);if(oldPath)await supabaseClient.storage.from("soula-ad-media").remove([oldPath]);}
   notify("تم حفظ تعديلات الإعلان.");await loadAdminAds();await loadAdBanner();
  };
  row.querySelector("[data-ad-cancel]").onclick=()=>loadAdminAds();
 }
 async function deleteAdminAd(id,ad){
  if(!confirm("هل تريد حذف هذا الإعلان نهائياً؟"))return;
- const r=await supabase.from("app_advertisements").delete().eq("id",id);if(r.error)return notify("تعذر حذف الإعلان: "+r.error.message);
- const path=adStoragePath(ad?.media_path);if(path)await supabase.storage.from("soula-ad-media").remove([path]);
+ const r=await supabaseClient.from("app_advertisements").delete().eq("id",id);if(r.error)return notify("تعذر حذف الإعلان: "+r.error.message);
+ const path=adStoragePath(ad?.media_path);if(path)await supabaseClient.storage.from("soula-ad-media").remove([path]);
  notify("تم حذف الإعلان.");await loadAdminAds();await loadAdBanner();
 }
 async function loadAdBanner(){
  const slot=$("#soula-ad-slot");if(!slot)return;
- const r=await supabase.from("app_advertisements").select("id,title,media_type,media_path,target_url").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(1);
+ const r=await supabaseClient.from("app_advertisements").select("id,title,media_type,media_path,target_url").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(1);
  if(r.error){console.warn("Ad banner:",r.error.message);slot.hidden=true;return;}
  if(!r.data?.length){slot.hidden=true;slot.innerHTML="";return;}
  const a=r.data[0];slot.hidden=false;slot.innerHTML="";
@@ -835,20 +835,20 @@ async function loadAdBanner(){
  slot.append(body);
 }
 async function loadMarketReview(){
- const host=$("#market-review-queue");if(!host)return;const r=await supabase.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id,image_path").eq("status","pending").order("created_at").limit(20);
+ const host=$("#market-review-queue");if(!host)return;const r=await supabaseClient.from("marketplace_ads").select("id,title,ad_type,price_dzd,owner_id,image_path").eq("status","pending").order("created_at").limit(20);
  if(r.error){host.textContent=r.error.message;return;}
  host.innerHTML=(r.data||[]).map(a=>'<article class="offer-row">'+(a.image_path?'<img class="admin-thumb" src="'+esc(a.image_path)+'" alt="صورة الإعلان">':'')+'<span>'+esc(a.title)+' · '+(a.ad_type==="sell"?"بيع":"شراء")+'</span><button class="offer-accept" data-market-approve="'+a.id+'">نشر</button> <button class="decline-button" data-market-reject="'+a.id+'">رفض</button></article>').join("")||"لا توجد إعلانات للمراجعة.";
- host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);notify("تم نشر الإعلان.");loadMarketReview();});
- host.querySelectorAll("[data-market-reject]").forEach(b=>b.onclick=async()=>{const u=await supabase.from("marketplace_ads").update({status:"rejected"}).eq("id",b.dataset.marketReject);if(u.error)return notify(u.error.message);notify("تم رفض الإعلان.");loadMarketReview();});
+ host.querySelectorAll("[data-market-approve]").forEach(b=>b.onclick=async()=>{const u=await supabaseClient.from("marketplace_ads").update({status:"approved"}).eq("id",b.dataset.marketApprove);if(u.error)return notify(u.error.message);notify("تم نشر الإعلان.");loadMarketReview();});
+ host.querySelectorAll("[data-market-reject]").forEach(b=>b.onclick=async()=>{const u=await supabaseClient.from("marketplace_ads").update({status:"rejected"}).eq("id",b.dataset.marketReject);if(u.error)return notify(u.error.message);notify("تم رفض الإعلان.");loadMarketReview();});
 }
 async function loadDriverApprovalQueue(){
  const host=$("#driver-approval-queue");if(!host)return;
- const d=await supabase.from("driver_profiles").select("user_id,license_number").eq("verification_status","pending").order("created_at").limit(30);
+ const d=await supabaseClient.from("driver_profiles").select("user_id,license_number").eq("verification_status","pending").order("created_at").limit(30);
  if(d.error){host.textContent="تعذر تحميل الطلبات: "+d.error.message;return;}
  host.innerHTML="";
  if(!d.data?.length){host.textContent="لا توجد طلبات سائقين معلقة.";return;}
  const ids=d.data.map(x=>x.user_id);
- const [ps,vs]=await Promise.all([supabase.from("profiles").select("id,full_name,phone").in("id",ids),supabase.from("vehicles").select("driver_id,make,model,plate_number,service_category,photo_paths").in("driver_id",ids)]);
+ const [ps,vs]=await Promise.all([supabaseClient.from("profiles").select("id,full_name,phone").in("id",ids),supabaseClient.from("vehicles").select("driver_id,make,model,plate_number,service_category,photo_paths").in("driver_id",ids)]);
  if(ps.error||vs.error){host.textContent="تعذر تحميل تفاصيل الطلبات.";return;}
  for(const item of d.data){
   const p=(ps.data||[]).find(x=>x.id===item.user_id)||{},v=(vs.data||[]).find(x=>x.driver_id===item.user_id)||{};
@@ -861,21 +861,21 @@ async function loadDriverApprovalQueue(){
  }
 }
 async function reviewDriverApplication(id,status){
- if(status==="approved"){const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
- const d=await supabase.from("driver_profiles").update({verification_status:status,is_online:false,is_available:false}).eq("user_id",id);
+ if(status==="approved"){const identity=await supabaseClient.from("customer_identity_verifications").select("status").eq("user_id",id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("يجب اعتماد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
+ const d=await supabaseClient.from("driver_profiles").update({verification_status:status,is_online:false,is_available:false}).eq("user_id",id);
  if(d.error)return notify("تعذر تحديث السائق: "+d.error.message);
- const v=await supabase.from("vehicles").update({verification_status:status}).eq("driver_id",id);
+ const v=await supabaseClient.from("vehicles").update({verification_status:status}).eq("driver_id",id);
  if(v.error)return notify("تعذر تحديث المركبة: "+v.error.message);
- const p=await supabase.from("profiles").update({account_role:status==="approved"?"driver":"customer",account_status:"active"}).eq("id",id);
+ const p=await supabaseClient.from("profiles").update({account_role:status==="approved"?"driver":"customer",account_status:"active"}).eq("id",id);
  if(p.error)return notify("تعذر تحديث صلاحية الحساب: "+p.error.message);
  notify(status==="approved"?"تم اعتماد حساب السائق والمركبة.":"تم رفض طلب السائق.");await loadDriverApprovalQueue();
 }
 async function loadAccountApprovalQueue(){
  const host=$("#account-approval-queue");if(!host)return;
- const r=await supabase.from("profiles").select("id,full_name,phone,account_role").eq("account_status","pending").order("created_at").limit(50);
+ const r=await supabaseClient.from("profiles").select("id,full_name,phone,account_role").eq("account_status","pending").order("created_at").limit(50);
  if(r.error){host.textContent="تعذر تحميل الحسابات: "+r.error.message;return;}
  host.innerHTML="";if(!r.data?.length){host.textContent="لا توجد حسابات معلقة.";return;}
- const ids=r.data.map(p=>p.id),drivers=await supabase.from("driver_profiles").select("user_id").in("user_id",ids);
+ const ids=r.data.map(p=>p.id),drivers=await supabaseClient.from("driver_profiles").select("user_id").in("user_id",ids);
  if(drivers.error){host.textContent="تعذر فرز طلبات السائقين.";return;}
  const driverIds=new Set((drivers.data||[]).map(x=>x.user_id)),customers=r.data.filter(p=>!driverIds.has(p.id));
  if(!customers.length){host.textContent="طلبات السائقين تظهر في قسم اعتماد السائقين أعلاه.";return;}
@@ -884,25 +884,25 @@ async function loadAccountApprovalQueue(){
   for(const [text,status] of [["تفعيل","active"],["تعليق","suspended"]]){
    const btn=document.createElement("button");btn.className=status==="active"?"offer-accept":"decline-button";btn.textContent=text;
    btn.onclick=async()=>{
-    if(status==="active"){const identity=await supabase.from("customer_identity_verifications").select("status").eq("user_id",p.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("اعتمد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
-    const u=await supabase.from("profiles").update({account_status:status}).eq("id",p.id);if(u.error)return notify("تعذر تحديث الحساب: "+u.error.message);notify(status==="active"?"تم تفعيل الحساب.":"تم تعليق الحساب.");loadAccountApprovalQueue();
+    if(status==="active"){const identity=await supabaseClient.from("customer_identity_verifications").select("status").eq("user_id",p.id).maybeSingle();if(identity.error)return notify(identity.error.message);if(identity.data?.status!=="approved")return notify("اعتمد وثيقة الهوية أولاً من قسم التحقق من الهوية.");}
+    const u=await supabaseClient.from("profiles").update({account_status:status}).eq("id",p.id);if(u.error)return notify("تعذر تحديث الحساب: "+u.error.message);notify(status==="active"?"تم تفعيل الحساب.":"تم تعليق الحساب.");loadAccountApprovalQueue();
    };row.append(btn);
   }host.append(row);
  }
 }
 async function loadTruckDriverRequests(){
  const card=$(".request-card");if(!card)return;
- const r=await supabase.from("truck_requests").select("id,pickup_label,destination_label,truck_size,payload_capacity_kg,cargo_description,scheduled_at,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
+ const r=await supabaseClient.from("truck_requests").select("id,pickup_label,destination_label,truck_size,payload_capacity_kg,cargo_description,scheduled_at,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
  if(r.error){card.textContent="تعذر تحميل طلبات النقل: "+r.error.message;return;}
  if(!r.data?.length){card.innerHTML="<h2>لا توجد طلبات شاحنات حالياً</h2>";return;}
- const x=r.data[0],existing=await supabase.from("truck_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle();
+ const x=r.data[0],existing=await supabaseClient.from("truck_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle();
  card.innerHTML='<h2>طلب نقل جديد</h2><p>من: '+esc(x.pickup_label)+'</p><p>إلى: '+esc(x.destination_label)+'</p><p>الحمولة: '+Number(x.payload_capacity_kg).toLocaleString("ar-DZ")+' كغ · '+esc(x.truck_size)+'</p><p>الموعد: '+new Date(x.scheduled_at).toLocaleString("ar-DZ")+'</p><p>السعر المقترح: '+Number(x.customer_offer_dzd).toLocaleString("ar-DZ")+' دج</p>'+(existing.data?'<p>عرضك: '+Number(existing.data.offered_fare_dzd).toLocaleString("ar-DZ")+' دج</p>':'<label>عرضك بالسعر (دج)<input id="truck-driver-price" type="number" min="100" value="'+Number(x.customer_offer_dzd||0)+'"></label><button id="truck-send-offer" class="accept-button">إرسال العرض</button>');
- $("#truck-send-offer")?.addEventListener("click",async()=>{const price=Number($("#truck-driver-price").value);if(!Number.isFinite(price)||price<100)return notify("أدخل سعراً صحيحاً.");const a=await supabase.from("truck_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرض الشاحنة.");loadTruckDriverRequests();});
+ $("#truck-send-offer")?.addEventListener("click",async()=>{const price=Number($("#truck-driver-price").value);if(!Number.isFinite(price)||price<100)return notify("أدخل سعراً صحيحاً.");const a=await supabaseClient.from("truck_offers").insert({request_id:x.id,driver_id:user.id,offered_fare_dzd:price});if(a.error)return notify("تعذر إرسال العرض: "+a.error.message);notify("تم إرسال عرض الشاحنة.");loadTruckDriverRequests();});
 }
 
 async function loadFareAdmin(){
  const form=$("#fare-settings-form");if(!form)return;
- const r=await supabase.from("fare_settings").select("id,base_fare,price_per_km,price_per_minute,minimum_fare,discount_percent").is("service_area_id",null).eq("is_active",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const r=await supabaseClient.from("fare_settings").select("id,base_fare,price_per_km,price_per_minute,minimum_fare,discount_percent").is("service_area_id",null).eq("is_active",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(r.error){$("#fare-settings-status").textContent="تعذر تحميل التسعيرة: "+r.error.message;return;}
  if(!r.data){$("#fare-settings-status").textContent="لا توجد تسعيرة نشطة.";return;}
  const x=r.data;form.dataset.fareId=x.id;
@@ -914,7 +914,7 @@ async function saveFareSettings(e){
  const values={base_fare:Number($("#fare-base").value),price_per_km:Number($("#fare-km").value),price_per_minute:Number($("#fare-minute").value),minimum_fare:Number($("#fare-minimum").value),discount_percent:Number($("#fare-discount").value)};
  if(Object.values(values).some(x=>!Number.isFinite(x)||x<0)||values.discount_percent>50)return notify("تحقق من قيم التسعيرة والتخفيض.");
  const b=f.querySelector("button");b.disabled=true;
- const r=await supabase.from("fare_settings").update(values).eq("id",id);
+ const r=await supabaseClient.from("fare_settings").update(values).eq("id",id);
  b.disabled=false;if(r.error)return notify("تعذر حفظ التسعيرة: "+r.error.message);
  notify("تم حفظ التسعيرة وتطبيق التخفيض على الطلبات الجديدة.");loadFareAdmin();
 }
