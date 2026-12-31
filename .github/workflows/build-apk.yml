@@ -93,10 +93,17 @@ jobs:
           fi
           gh release upload "${TAG}" "${RELEASE_APK}" --repo "${GITHUB_REPOSITORY}" --clobber
 
+      - name: Read release version
+        id: release_version
+        shell: bash
+        run: |
+          VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d "'" -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: SOULA-TAXI-PRO-1.1.9-signed
+          name: SOULA-TAXI-PRO-${{ steps.release_version.outputs.version }}-signed
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
