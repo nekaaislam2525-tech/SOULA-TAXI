@@ -7,7 +7,7 @@ if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
 const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
-let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
+let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null,lastAlertedRideRequestId=null,driverRequestsInitialized=false;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
@@ -451,10 +451,10 @@ async function loadDriver(){
  if(poll)clearInterval(poll);poll=setInterval(async()=>{if(driver?.is_online){await loadActiveRide();if(!activeRide)await loadRequests()}},12000);
 }
 async function loadRequests(){
- const r=await supabaseClient.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type,pricing_mode,customer_offer_dzd").in("status",["requested","searching"]).order("created_at").limit(1);
+ const r=await supabaseClient.from("ride_requests").select("id,pickup_label,destination_label,estimated_distance_km,estimated_duration_min,estimated_fare_dzd,service_type,pricing_mode,customer_offer_dzd").in("status",["requested","searching"]).order("created_at",{ascending:false}).limit(1);
  if(r.error)return notify("تعذر تحميل الطلبات: "+r.error.message);
- const card=$(".request-card");if(!r.data?.length){card.innerHTML='<div class="ride-complete"><span class="section-kicker">لا توجد طلبات حاليًا</span><h2>أنت متصل وجاهز</h2><p class="heading-subtitle">ستظهر طلبات الركاب هنا.</p></div>';return}
- const x=r.data[0],neg=x.pricing_mode==="negotiable";
+ const card=$(".request-card");if(!r.data?.length){driverRequestsInitialized=true;lastAlertedRideRequestId=null;card.innerHTML='<div class="ride-complete"><span class="section-kicker">لا توجد طلبات حاليًا</span><h2>أنت متصل وجاهز</h2><p class="heading-subtitle">ستظهر طلبات الركاب هنا.</p></div>';return}
+ const x=r.data[0],neg=x.pricing_mode==="negotiable";if(driverRequestsInitialized&&lastAlertedRideRequestId!==x.id&&window.SoulaNative?.notifyRideRequest){window.SoulaNative.notifyRideRequest("طلب سيارة جديد","من "+x.pickup_label+" إلى "+x.destination_label+" · "+Number((x.customer_offer_dzd||x.estimated_fare_dzd)||0).toLocaleString("ar-DZ")+" دج");}lastAlertedRideRequestId=x.id;driverRequestsInitialized=true;
  const existing=neg?await supabaseClient.from("ride_offers").select("id,status,offered_fare_dzd").eq("request_id",x.id).eq("driver_id",user.id).maybeSingle():{data:null,error:null};
  if(existing.error)return notify("تعذر التحقق من عرضك: "+existing.error.message);
  const offerUI=neg?(existing.data?'<p class="offers-empty">أرسلت عرضاً بقيمة '+Number(existing.data.offered_fare_dzd).toLocaleString("ar-DZ")+' دج. '+(existing.data.status==="pending"?"بانتظار رد الراكب.":"حالة العرض: "+existing.data.status)+'</p>':'<div class="driver-offer-box"><label>السعر الذي تعرضه (دج)<input id="driver-offer-price" type="number" min="50" max="100000" step="50" inputmode="numeric" value="'+Number(x.customer_offer_dzd||x.estimated_fare_dzd||0)+'"></label><button class="accept-button" id="send-offer" style="width:100%">إرسال عرض السعر</button></div>'):'<button class="accept-button" id="accept-live" style="width:100%">قبول الرحلة ←</button>';
