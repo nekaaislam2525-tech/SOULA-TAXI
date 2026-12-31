@@ -29,20 +29,20 @@
         box.textContent = "تعذر تنفيذ عملية داخل التطبيق: " + (reason || "خطأ غير معروف") + " — أرسل صورة هذه الرسالة للدعم.";
       });
     </script>
-    <meta name="description" content="SOULA TAXI — تنقّل بسهولة وأمان في مدينتك.">
+    <meta name="description" content="ISLAM DRIVE — تنقّل بسهولة وأمان في مدينتك.">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="styles.css">
-    <title>SOULA TAXI — تنقّل بطريقتك</title>
+    <title>ISLAM DRIVE — تنقّل بطريقتك — اتفق على السعر وانطلق</title>
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="SOULA TAXI، الصفحة الرئيسية">
+        <a class="brand" href="#" aria-label="ISLAM DRIVE، الصفحة الرئيسية">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 40 40"><path d="M8 26.5 12.2 15a4 4 0 0 1 3.8-2.7h8a4 4 0 0 1 3.8 2.7L32 26.5v5h-3.4v-3H11.4v3H8v-5Zm5.1-3.3h13.8l-2.4-6.7h-9l-2.4 6.7ZM12.3 26a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm15.4 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM15 9.5h10v2.8H15V9.5Z"/></svg>
           </span>
-          <span class="brand-copy"><strong>SOULA</strong><small>تنقّل بطريقتك</small></span>
+          <span class="brand-copy"><strong>ISLAM DRIVE</strong><small>تنقّل بطريقتك — اتفق على السعر وانطلق</small></span>
         </a>
 
         <div class="city-pill"><span class="pulse-dot"></span><span>موقعك الحالي</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></div>
@@ -168,7 +168,7 @@
 
         <section class="view-panel driver-view" data-panel="driver" hidden>
           <div class="page-heading">
-            <div><p class="eyebrow"><span class="sparkle">✳</span> أهلاً بك في SOULA TAXI</p><h1>ابدأ يومك <span class="heading-dot">بمشوار.</span></h1><p class="heading-subtitle">كل رحلة تقرّبك من هدفك.</p></div>
+            <div><p class="eyebrow"><span class="sparkle">✳</span> أهلاً بك في ISLAM DRIVE</p><h1>ابدأ يومك <span class="heading-dot">بمشوار.</span></h1><p class="heading-subtitle">كل رحلة تقرّبك من هدفك.</p></div>
             <button class="online-toggle" id="online-toggle" type="button" aria-pressed="true"><span class="online-dot"></span><span>متصل لاستقبال الطلبات</span><span class="toggle-knob"></span></button>
           </div>
           <div class="driver-grid">
@@ -190,12 +190,12 @@
           </div>
         </section>
       </main>
-      <footer class="footer"><span>© 2026 SOULA TAXI</span><span>صُنع بكل اهتمام في الجزائر <b>♥</b></span><span class="footer-links">المساعدة <i>·</i> الشروط والأحكام</span><button class="text-button" id="app-update-button" type="button">التحقق من التحديث</button></footer>
+      <footer class="footer"><span>© 2026 ISLAM DRIVE</span><span>صُنع بكل اهتمام في الجزائر <b>♥</b></span><span class="footer-links">المساعدة <i>·</i> الشروط والأحكام</span><button class="text-button" id="app-update-button" type="button">التحقق من التحديث</button></footer>
     </div>
 
     <dialog class="auth-dialog" id="auth-dialog">
       <button class="dialog-close" type="button" aria-label="إغلاق" data-close-auth>×</button>
-      <div class="auth-heading"><span class="section-kicker">حساب SOULA TAXI</span><h2 id="auth-title">مرحبًا بك</h2><p>سجّل الدخول أو أنشئ حسابًا جديدًا.</p></div>
+      <div class="auth-heading"><span class="section-kicker">حساب ISLAM DRIVE</span><h2 id="auth-title">مرحبًا بك</h2><p>سجّل الدخول أو أنشئ حسابًا جديدًا.</p></div>
       <div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">تسجيل الدخول</button><button type="button" class="auth-tab" data-auth-mode="signup">حساب جديد</button></div>
       <form id="login-form" class="auth-form">
         <label>البريد الإلكتروني<input name="email" type="email" autocomplete="email" required></label>
@@ -242,10 +242,10 @@
       <div class="dialog-success-icon">✓</div><p class="section-kicker">تم تسجيل طلب الرحلة</p><h2>طلبك قيد المعالجة</h2><p class="dialog-message">يمكنك متابعة عروض السائقين وحالة طلبك من حسابك.</p><div id="offers-list" class="offers-list" hidden></div><div class="dialog-summary"><span>الوجهة</span><strong id="dialog-destination"></strong><span>السعر التقديري</span><strong id="dialog-fare"></strong><span>طريقة الدفع</span><strong id="dialog-payment"></strong></div><button class="primary-button dialog-done" type="button" data-close-dialog>حسنًا، شكرًا</button>
     </dialog>
     <footer class="developer-footer" aria-label="معلومات المطور">
-      <div class="developer-brand">SOULA TAXI</div>
+      <div class="developer-brand">ISLAM DRIVE</div>
       <p>تطوير وإشراف: <strong>إسلام نكاع</strong></p>
       <p>الجزائر · قسنطينة</p>
-      <small>جميع الحقوق محفوظة © <span>2026</span> SOULA TAXI</small>
+      <small>جميع الحقوق محفوظة © <span>2026</span> ISLAM DRIVE</small>
     </footer>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="supabase.min.js" defer></script><script src="app.js" defer></script>
   </body>
