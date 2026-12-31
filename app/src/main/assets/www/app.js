@@ -4,7 +4,7 @@ if(!supabaseSdk||typeof supabaseSdk.createClient!=="function"){
  document.body.appendChild(warning);
  throw new Error("Supabase local SDK is unavailable");
 }
-const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabaseClient.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supabase.co","sb_publishable_Q0Ca_FTiJsgQRqtwb9KsUQ_xCCpYRzm",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null;
@@ -51,7 +51,7 @@ async function refreshAccount(session){
 
 let adRefreshTimer=null;
 if(!adRefreshTimer)adRefreshTimer=setInterval(()=>{if(user)loadAdBanner()},60000);
-const APP_VERSION = "1.2.4";
+const APP_VERSION = "1.2.5";
 function compareAppVersions(a,b){
  const aa=String(a).replace(/^v/i,"").split(".").map(Number),bb=String(b).replace(/^v/i,"").split(".").map(Number);
  for(let i=0;i<Math.max(aa.length,bb.length);i++){const x=aa[i]||0,y=bb[i]||0;if(x!==y)return x>y?1:-1;}
