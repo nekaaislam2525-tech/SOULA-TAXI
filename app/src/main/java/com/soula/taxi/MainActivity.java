@@ -3,6 +3,11 @@ package com.soula.taxi;
 import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.media.AudioAttributes;
 import android.database.Cursor;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -30,6 +35,8 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private static final int LOCATION_PERMISSION_REQUEST = 41;
     private static final int FILE_CHOOSER_REQUEST = 42;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 43;
+    private static final String RIDE_CHANNEL_ID = "islam_drive_ride_requests";
     private WebView webView;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
@@ -42,6 +49,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void downloadAndInstall(String url) {
             runOnUiThread(() -> startUpdateDownload(url));
+        }
+
+        @JavascriptInterface
+        public void notifyRideRequest(String title, String body) {
+            runOnUiThread(() -> showRideRequestNotification(title, body));
         }
 
         @JavascriptInterface
@@ -63,6 +75,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
         setContentView(webView);
+        createRideNotificationChannel();
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
+        }
         WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
@@ -158,6 +174,30 @@ public class MainActivity extends Activity {
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
     }
 
+
+    private void createRideNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(RIDE_CHANNEL_ID, "طلبات الرحلات", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("تنبيه مرتفع عند وصول طلب سيارة جديد إلى السائق.");
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0, 700, 350, 700, 350, 1000});
+            channel.setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void showRideRequestNotification(String title, String body) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        Intent openApp = new Intent(this, MainActivity.class);
+        openApp.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pending = PendingIntent.getActivity(this, 701, openApp, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, RIDE_CHANNEL_ID) : new Notification.Builder(this).setSound(Settings.System.DEFAULT_ALARM_ALERT_URI).setVibrate(new long[]{0,700,350,700,350,1000}).setPriority(Notification.PRIORITY_MAX);
+        Notification notification = builder.setSmallIcon(R.drawable.ic_soula_taxi).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(pending).setDefaults(Notification.DEFAULT_LIGHTS | Notification.DEFAULT_VIBRATE).build();
+        manager.notify(701, notification);
+    }
 
     private void startUpdateDownload(String url) {
         try {
