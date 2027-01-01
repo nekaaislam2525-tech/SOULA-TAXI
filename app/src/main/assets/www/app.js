@@ -8,8 +8,8 @@ const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supa
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null,lastAlertedRideRequestId=null,driverRequestsInitialized=false;
-/* map state is initialized above before asynchronous auth callbacks */
-/* live ride map state is initialized above before asynchronous auth callbacks */
+let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
+let liveRideMap=null,liveDriverMarker=null,liveDestinationMarker=null,liveRouteLine=null,liveRidePoll=null,liveRideBusy=false;
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
@@ -484,10 +484,8 @@ $("#more-cars").addEventListener("click",()=>{$(".vehicle-list")?.scrollIntoView
 $("[data-review]").forEach(b=>b.addEventListener("click",()=>{if(profile?.account_role!=="admin")return notify("هذه الخاصية للإدارة فقط.");loadDriverApprovalQueue();$("#soula-driver-approvals")?.scrollIntoView({behavior:"smooth"});}));
 
 /* ISLAM DRIVE v0.3 service improvements */
-let routeMap=null,pickMode="pickup",pickupMarker=null,destinationMarker=null,routeLine=null;
 $(".map-expand")?.addEventListener("click",()=>{const card=$(".map-card");card?.classList.toggle("map-card-expanded");$(".map-expand").setAttribute("aria-pressed",String(card?.classList.contains("map-card-expanded")));card?.scrollIntoView({behavior:"smooth",block:"center"});});
 $(".map-zoom button").forEach(b=>b.addEventListener("click",()=>{const art=b.closest(".map-art");const svg=art?.querySelector(".map-lines");if(!svg)return;let scale=Number(art.dataset.zoom||1);scale=Math.max(.8,Math.min(1.8,scale+(b.textContent.trim()==="+"?.1:-.1)));art.dataset.zoom=String(scale);svg.style.transform="scale("+scale+")";svg.style.transformOrigin="center";}));
-let liveRideMap=null,liveDriverMarker=null,liveDestinationMarker=null,liveRouteLine=null,liveRidePoll=null,liveRideBusy=false;
 function initRouteMap(){
  const el=$("#route-map");if(!el||!window.L||routeMap)return;
  routeMap=L.map(el,{zoomControl:true}).setView([36.263,6.693],12);
