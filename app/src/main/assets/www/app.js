@@ -8,6 +8,8 @@ const supabaseClient=supabaseSdk.createClient("https://rvwasrkvjtnikpaxkumv.supa
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const toast=$("#toast"), auth=$("#auth-dialog"), rideDialog=$("#ride-dialog");
 let user=null,profile=null,driver=null,vehicle="standard",payment="cash",pricingMode="negotiable",poll=null,watch=null,activeRide=null,activeRequestId=null,offerPoll=null,historyPoll=null,adminOverviewTimer=null,lastAlertedRideRequestId=null,driverRequestsInitialized=false;
+/* map state is initialized above before asynchronous auth callbacks */
+/* live ride map state is initialized above before asynchronous auth callbacks */
 const payNames={cash:"نقدًا للسائق",baridimob:"بريدي موب",card:"بطاقة بنكية",wallet:"محفظة إلكترونية"};
 const carNames={standard:"سولا عادي",comfort:"سولا كومفورت",family:"سولا عائلية"};
 function showSoulaDialog(dialog){if(typeof dialog.showModal==="function"){dialog.showModal();return;}dialog.setAttribute("open","");dialog.classList.add("soula-dialog-fallback");document.body.classList.add("soula-dialog-open");}
