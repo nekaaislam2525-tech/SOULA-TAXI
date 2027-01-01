@@ -580,3 +580,69 @@ button:focus-visible { outline: 3px solid rgba(78,151,116,.32); outline-offset: 
   .vehicle-art { width: 52px; flex-basis: 52px; }
   .payment-icon { width: 30px; height: 30px; flex-basis: 30px; }
 }
+
+
+/* ISLAM DRIVE — polished 2027 responsive finish */
+:root{
+  --forest:#103f37;
+  --deep:#092f2a;
+  --green:#117b68;
+  --lime:#d9efa5;
+  --canvas:#f5f8f5;
+  --shadow:0 14px 38px rgba(13,68,60,.075);
+}
+html{scroll-behavior:smooth}
+body{font-feature-settings:"kern";-webkit-font-smoothing:antialiased}
+.card,.admin-stat,.request-card,.map-card,.subscription-panel{
+  border-color:#e5ece6;
+  box-shadow:var(--shadow);
+}
+.primary-button,.accept-button,.all-requests{
+  min-height:46px;
+  border-radius:13px;
+  background:linear-gradient(135deg,#147d69,#0b5147);
+  box-shadow:0 7px 17px rgba(13,91,75,.16);
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+.primary-button:hover,.accept-button:hover,.all-requests:hover{
+  filter:brightness(1.045);
+  box-shadow:0 10px 22px rgba(13,91,75,.2);
+}
+.primary-button:active,.accept-button:active{transform:translateY(1px) scale(.99)}
+.auth-dialog,.ride-dialog{
+  border:1px solid #e2ebe3;
+  border-radius:22px;
+  box-shadow:0 24px 80px rgba(8,39,32,.24);
+}
+.auth-form label{line-height:1.55}
+.auth-form input:not([type=file]),.auth-form select,
+#driver-subscription-form input,#driver-subscription-form select{
+  min-height:45px;
+  border-radius:11px;
+  border-color:#dce7de;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.auth-form input:focus,.auth-form select:focus,
+#driver-subscription-form input:focus,#driver-subscription-form select:focus{
+  outline:0;border-color:#31977e;
+  box-shadow:0 0 0 3px rgba(49,151,126,.13);
+}
+.vehicle-option,.payment-option,.role-button,.profile-button,.text-button{
+  transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+.soula-ad-banner,.account-completion-alert,.live-ride-card{
+  box-shadow:0 8px 24px rgba(13,68,60,.055);
+}
+.footer,.developer-footer{line-height:1.8}
+button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.62}
+@media(max-width:680px){
+  .topbar{height:64px;gap:12px;padding-inline:14px}
+  .card{border-radius:16px}
+  .primary-button,.accept-button{min-height:48px}
+  .auth-dialog,.ride-dialog{width:calc(100% - 20px);max-width:470px;padding:20px}
+  .admin-content-grid{gap:14px}
+  .table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
